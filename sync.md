@@ -8,7 +8,7 @@ Status: updated 2026-11-18. Read the current recovery section below first. Secti
 2. **Corrected source values:** continuous Distance/Floors/Elevation/ActiveCalories previously defaulted to record version 1, while raw imported Steps used wall-clock versions on every import. Both now persist value-sensitive monotonic versions without changing existing client IDs. Equal source values reuse a version; corrected values advance it even after a wall-clock rollback. Daily-step and workout version strategies remain.
 3. **Bounded IO:** up to 100 records per transaction; multiple complete workout bundles can share one transaction. A session and its session-scoped metrics are never split. Invalid-data batch failures get a bounded per-session fallback; permission failures propagate; quota/service/IO/binder failures stop the write cycle and use the existing WorkManager backoff instead of continuing every session or category. No recurring range deletes, new payload metrics or source spoofing.
 4. **Reads versus export:** optional background-read permission is requested only when the provider feature is available. It is never part of required export grants. Workers skip dashboard reads when absent; foreground completion can read directly. A successful export does not depend on a dashboard read. The user’s nutrition journal requires no health permission.
-5. **Observability:** Settings checks up to 100 actual BitLut-origin exercise records in the last seven days. It shows count, newest end time and whether more records exist. It performs no destructive reset and cannot inspect another app’s permissions or confirm that app imported data.
+5. **Observability:** Settings checks up to 100 actual BitLut-origin records per written activity type in one fixed seven-day window, shows truncation and permission/availability per type, verifies source and metadata, and copies a privacy-minimized report with the installed APK signer SHA-256. It performs no destructive reset and cannot inspect another app’s permissions or confirm that app imported data.
 6. **Dashboard accuracy:** the daily-step raw sum excludes `bitlut_exercise_steps_` records for the Huawei source; the authoritative daily summation already contains them. Session records remain available for workout consumers. Broader raw-record overlap/distance reconciliation is still a known limitation, not silently declared solved.
 7. **SDK status checks:** The Java adapter maps the SDK status to an enum and exposes background-read support as a boolean. Both checks use Health Connect's named constants so Android Lint can validate them against the SDK's IntDef annotations.
 
@@ -16,7 +16,7 @@ The corporate app’s code and correlated logs were not supplied. React Native a
 
 ## Nutrition isolation
 
-`FoodCatalog` and `NutritionJournalPrefs` are independent of this pipeline. The 200 reference foods, user portions, calories, macros and target never enter `writeSnapshot`, Huawei scopes, Health Connect permissions or activity caches. The Today food card subscribes to the same private journal as Nutrition. See `docs/NUTRITION.md`.
+`FoodCatalog` and `NutritionJournalPrefs` are independent of this pipeline. The 200 reference foods, 24 composite presets, ingredient snapshots, user portions, calories, macros and target never enter `writeSnapshot`, Huawei scopes, Health Connect permissions or activity caches. The Today food card subscribes to the same private journal as Nutrition. See `docs/NUTRITION.md`.
 
 ## Historical architecture reference
 

@@ -1,8 +1,12 @@
 # BitLut Backlog
 
-Updated: 2026-11-18
+Updated: 2026-12-05.
 
 ## Highest priority
+
+- December acceptance: one pull spinner and spring return after the actual sync/read; compare reference layout on 320/360 dp, both themes and 200% font. Verify date selection, old cache, permission denial and midnight rollover.
+- Verify all 24 recipe presets and add/remove/edit/rescale/save/reopen/Undo, offline and after rotation; old entries must keep their snapshots.
+- Run the new six-category diagnostic and compare the same UTC window against the corporate app; confirm its transport and actual installed release signer before considering any further integration changes.
 
 - November recovery device acceptance remains open: compare actual BitLut-origin Health Connect records with a timestamped corporate-reader run. See `HEALTH_CONNECT_RECOVERY.md`; the corporate code/logs were not supplied.
 - Validate the deliberate Health Connect 1.2.0-alpha06 exception on Android 13 APK and Android 14+ platform providers, including Huawei auth, background export, permission denial and corrected source values.

@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openhealth.sync.data.ExportDiagnostic
+import com.openhealth.sync.data.ExportProbeStatus
 import com.openhealth.sync.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,7 +60,7 @@ internal fun HealthConnectDiagnosticCard(palette: BitPalette) {
         Spacer(Modifier.height(8.dp))
         SecondaryButton(stringResource(R.string.export_check_action), palette, enabled = !running, onClick = {
             scope.launch {
-                running = true; failed = false
+                running = true; failed = false; result = null
                 try { result = withContext(Dispatchers.IO) { manager.exportDiagnostic() } }
                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (_: Exception) { failed = true; result = null }
@@ -69,16 +70,39 @@ internal fun HealthConnectDiagnosticCard(palette: BitPalette) {
         if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         if (failed) Text(stringResource(R.string.export_check_error), color = MaterialTheme.colorScheme.error)
         result?.let { diagnostic ->
-            when {
-                !diagnostic.available -> Text(stringResource(R.string.toast_hc_not_installed), color = palette.secondaryText)
-                !diagnostic.canRead -> Text(stringResource(R.string.export_check_read_permission), color = palette.secondaryText)
-                else -> {
-                    Text(stringResource(if (diagnostic.hasMore) R.string.export_check_count_more else R.string.export_check_count, diagnostic.workoutCount), color = palette.text)
-                    diagnostic.newestEnd?.let { newest ->
-                        Text(stringResource(R.string.export_check_latest, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(newest))), color = palette.secondaryText)
+            if (!diagnostic.available) Text(stringResource(R.string.toast_hc_not_installed), color = palette.secondaryText)
+            else {
+                Text(stringResource(R.string.export_check_origin, diagnostic.origin), color = palette.text)
+                diagnostic.probes.forEach { probe ->
+                    val title = stringResource(when (probe.type) {
+                        "ExerciseSession" -> R.string.export_type_exercise
+                        "Steps" -> R.string.export_type_steps
+                        "Distance" -> R.string.export_type_distance
+                        "ActiveCaloriesBurned" -> R.string.export_type_calories
+                        "FloorsClimbed" -> R.string.export_type_floors
+                        else -> R.string.export_type_elevation
+                    })
+                    val summary = when (probe.status) {
+                        ExportProbeStatus.READ -> stringResource(if (probe.hasMore) R.string.export_probe_count_more else R.string.export_probe_count, probe.count)
+                        ExportProbeStatus.NO_PERMISSION -> stringResource(R.string.export_probe_permission)
+                        ExportProbeStatus.UNAVAILABLE -> stringResource(R.string.export_probe_unavailable)
                     }
-                    Text(stringResource(R.string.export_check_reader_note), color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = palette.stroke.copy(alpha = 0.5f))
+                    Text(title, style = MaterialTheme.typography.titleSmall, color = palette.text)
+                    Text(summary, color = palette.secondaryText)
+                    if (probe.status == ExportProbeStatus.READ && probe.count > 0) {
+                        Text(stringResource(R.string.export_probe_metadata, probe.originMatches, probe.stableIds, probe.hasDevice), color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
+                diagnostic.newestWorkoutEnd?.let { newest ->
+                    Text(stringResource(R.string.export_check_latest, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(newest))), color = palette.secondaryText)
+                }
+                if (diagnostic.interrupted) Text(stringResource(R.string.export_probe_interrupted), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.export_check_reader_note), color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
+                        android.content.ClipData.newPlainText("BitLut export diagnostic", diagnostic.report()))
+                }) { Text(stringResource(R.string.export_copy_report)) }
             }
         }
     }

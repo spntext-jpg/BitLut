@@ -1,8 +1,16 @@
 # BitLut session handoff
 
-Updated: 2026-11-18. Read `agents.md`, `context.md`, `design.md` and the current section of `sync.md` first.
+Updated: 2026-12-05. Read `agents.md`, `context.md`, `design.md` and the current section of `sync.md` first.
 
-## Delivered source changes
+## Current patch (December 5, 2026)
+
+- Today: localized seven-day selector, date-specific meal editor and cached activity/workout history; current all-time record/trend cards retain their ordering and visibility. Recent-workout cache now keeps the already-read bounded history, enriching only the newest two as before. Historical metrics may be missing and are not invented. Layout preferences are retained.
+- Single elastic Material pull-to-sync, static header sync button, content displacement held during actual sync and dashboard read. Theme-aware dock/rail, 18 dp cards and 16 dp controls keep the August brand.
+- 24 editable composite meal presets from the existing 200 USDA reference foods, up to 30 distinct ingredients, gram scaling and one journal entry with nutrient snapshots. No new health permissions or cloud storage.
+- Six-category export diagnostic: fixed 7-day UTC interval, up to 100 records per type, permission/availability/truncation, source and metadata counts, installed APK signer fingerprint. Copy report is local and cannot prove corporate ingestion. See `docs/HEALTH_CONNECT_RECOVERY.md` for transport and reader acceptance.
+- Verification: this patch must pass static checks, `checkDebugAarMetadata`, `compileDebugKotlin` and `testDebugUnitTest` in Codespaces before a normal commit/push. No Android SDK/device build was run in the authoring environment. CI full lint/APK, physical rendering and corporate import are not established. Do not treat the November results below as December test results.
+
+## Historical November delivered source changes
 
 Health Connect certificate-fix client pin plus its AAR-required compile SDK 37.0 / AGP 9.1.1 / Gradle 9.3.1 migration (legacy Kotlin/DSL switches retained for Huawei), value-sensitive continuous/raw-step versions, bounded complete-workout transactions, whole-cycle provider failure deferral, optional background dashboard reads and a foreground-only bounded export diagnostic. Existing workout IDs, recording methods, overlap helpers, seven-day history, scope and lease remain. Huawei daily steps no longer count their own session-scoped duplicates in the dashboard.
 

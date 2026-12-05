@@ -1,6 +1,6 @@
 # BitLut engineering workflow
 
-Updated: 2026-11-18. Read this first. The project owner’s current task authorizes the November recovery, theme refactor and offline nutrition catalog. Earlier restrictions against these specific additions are superseded; unrelated scope remains closed.
+Updated: 2026-12-05. Read this first. The project owner’s current task authorizes the November recovery, theme refactor and offline nutrition catalog. Earlier restrictions against these specific additions are superseded; unrelated scope remains closed.
 
 ## Start efficiently
 
@@ -16,7 +16,7 @@ BitLut is free, local-first, Kotlin/Compose, Huawei Health → Android Health Co
 
 Activity/workout categories only; no sleep, heart rate, SpO2, HRV or stress. Missing source values stay absent. The existing bounded workout calorie estimate is display-only and never exported. Never fabricate records or spoof Health Connect `DataOrigin`.
 
-The nutrition journal is a separate, private on-device file: food names, portion grams, calories, macros and an optional user-entered target. The bundled 200-item public reference catalog needs no network, key or permission. User nutrition entries never go to Huawei or Health Connect and remain excluded from Android backup. Database reference values are estimates for the named preparation, not measured personal health data or a prescription.
+The nutrition journal is a separate, private on-device file: food names, portion grams, calories, macros and an optional user-entered target. The bundled 200-item public reference catalog and 24 editable composite meal examples need no network, key or permission. Ingredient snapshots are local and sum to the saved meal. User nutrition entries never go to Huawei or Health Connect and remain excluded from Android backup. Database reference values are estimates for the named preparation, not measured personal health data or a prescription.
 
 ## Architectural ownership
 
@@ -29,8 +29,8 @@ The nutrition journal is a separate, private on-device file: food names, portion
 | Sync scheduling, lease and retry | `SyncWorker`, `SyncOrchestrator`, `BackgroundSyncScheduler` |
 | Last-known-good activity UI | `DashboardSnapshotCache`, `DashboardViewModel` |
 | Theme | `AugustTokens`, `BitLutExpressiveTheme`, `ThemeMode` |
-| Shell and adaptive navigation | `FinalBitLutShell`, `AdaptiveBitLutScaffold` |
-| Offline nutrition and journal | `FoodCatalog`, `NutritionJournalPrefs`, `NutritionScreen` |
+| Shell and adaptive navigation | `FinalBitLutShell`, `AdaptiveBitLutScaffold`, `SpringRefreshLayout`, `TodayDateHeader` |
+| Offline nutrition and journal | `FoodCatalog`, `MealRecipeCatalog`, `MealIngredient`, `NutritionJournalPrefs`, `NutritionScreen`, `RecipeEditor` |
 | Dashboard card preferences | `DashboardCardLayoutPrefs` |
 
 ## Do not regress
@@ -48,7 +48,7 @@ The nutrition journal is a separate, private on-device file: food names, portion
 
 ## Verification and delivery
 
-Run free static checks first: real XML parsing, locale key/format parity, catalog schema/200 unique source IDs/nutrient ranges, source references and `git diff --check`. Structural delimiter checks are useful early signals, never proof of compilation.
+Run free static checks first: real XML parsing, locale key/format parity, catalog schema/200 unique source IDs/nutrient ranges/24 valid recipe presets, source references and `git diff --check`. Structural delimiter checks are useful early signals, never proof of compilation.
 
 The Codespaces patch gate is **`:app:checkDebugAarMetadata` plus `:app:compileDebugKotlin`** with JDK 17 and constrained workers/memory:
 

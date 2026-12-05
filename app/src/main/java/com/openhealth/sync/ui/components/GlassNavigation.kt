@@ -1,4 +1,5 @@
 package com.openhealth.sync
+import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -26,9 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,59 +68,11 @@ import kotlinx.coroutines.delay
 
 private const val SECRET_TAP_COUNT = 5
 private const val SECRET_TAP_WINDOW_MS = 2000L
-// 2026-10-15: four destinations share the bar, so the outer margin goes
-// 24dp -> 16dp and the gaps between controls 8dp -> 4dp. Slot width on a
-// 360dp phone = (360 - 2*16 margin - 2*8 row padding - 3*4 gaps) / 4 = 75dp
-// (the previous Today / Sync / Settings layout gave each destination 98dp),
-// leaving 67dp for a label after the 4dp side padding. Labels use autoSize
-// (11sp down to 9sp) because "Тренировки" does not fit at 11sp.
-private val NAV_BAR_OUTER_HORIZONTAL_MARGIN = 16.dp
-private val NAV_BAR_OUTER_VERTICAL_MARGIN = 8.dp
-
-// 2026-08-30: navbar rebuild. The previous resize shrank destination
-// buttons' HEIGHT (58->46dp) to make them read as secondary next to the
-// Refresh action, but a Row.weight(1f) child's *height* has nothing to do
-// with how prominent it looks relative to a sibling -- only *width* does,
-// and the 46dp fixed height was too short for a 24dp icon + spacer + 10sp
-// label to lay out without the label clipping (confirmed: 24 + 3 + ~13
-// text line height already exceeds the 36dp inner budget left after 5dp
-// top/bottom padding). Fix: every control in the bar now shares one
-// common height so nothing clips or looks vertically lopsided; visual
-// hierarchy (Refresh reads as the primary action) comes entirely from
-// Refresh being wider than a destination button, not taller.
-// BITLUT_NAVBAR_REBUILD_2026_08_30
-//
-// 2026 GUI pass 2: slimmed 64dp -> 56dp (Apple-style thinner bar), with the
-// icon tile/spacer/padding all reduced together rather than only the outer
-// height, to avoid repeating the exact clipping failure documented above.
-// Budget check: 56dp - 2*5dp padding = 46dp inner; content is a 24dp icon
-// tile + 3dp spacer + an 11sp label line (~13dp) = 40dp, leaving 6dp slack
-// -- comparable margin to the original 64dp design's 8dp slack, not a
-// zero-margin fit. Label font size (11sp) is unchanged.
-private val NAV_BAR_CONTROL_HEIGHT = 64.dp
-// 2026-10-15: the sync action left the navbar and lives in the Today header
-// (see MinimalHeader in FinalBitLutShell.kt). 48dp is the practical touch
-// target; the circle matches the header's edit-layout button.
-private val SYNC_ACTION_SIZE = 48.dp
-
-// BITLUT_NAV_GLYPHS_2026_10_06
-// Root cause of the "selected icon turns transparent" regression: the 2026 GUI
-// pass 2 (B3) removed the lime tile behind the selected icon but left the
-// selected icon tint at AugustColor.LimeInk. LimeInk == Ink == Navy (#151728),
-// the exact colour of the bar, so the selected glyph was dark-on-dark
-// (WCAG contrast 1.02 - 1.52 against the Navy@0.86 bar, depending on what
-// scrolls underneath) in BOTH themes: the bar is Navy in light and dark mode.
-// The glyphs are now drawn in code (see AugustNavGlyph) and only ever use
-// colours that were measured against the bar, worst case = lightest backdrop
-// (white behind the 14% show-through of the translucent bar):
-//   Lime #DFFF6A (selected)             10.36:1
-//   Lime at 72% alpha (idle)             6.22:1
-//   Tangerine #F28500 (pressed)          4.52:1 (WCAG non-text minimum is 3:1)
-// Against a black backdrop the same three colours measure 16.25 / 8.74 / 7.08.
+// Four destinations share a compact reference-style dock. Insets stay owned by Scaffold.
+private val NAV_BAR_OUTER_HORIZONTAL_MARGIN = 12.dp
+private val NAV_BAR_OUTER_VERTICAL_MARGIN = 6.dp
+private val NAV_BAR_CONTROL_HEIGHT = 56.dp
 private val NAV_GLYPH_SIZE = 24.dp
-private val NAV_GLYPH_IDLE_COLOR = AugustColor.DarkSecondaryText
-// Keeps the orange press highlight on screen briefly after release so a quick
-// tap (finger down for ~80ms) is still visible instead of a sub-frame flash.
 private const val NAV_GLYPH_FLASH_HOLD_MS = 120L
 
 /** Compact four-destination dock: Today, Workouts, Nutrition, Settings. Sync lives on the Today screen. */
@@ -158,25 +108,13 @@ internal fun AugustBottomNav(
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 3.dp,
                     shape = shellShape,
-                    ambientColor = AugustColor.Navy.copy(alpha = 0.35f),
-                    spotColor = AugustColor.Navy.copy(alpha = 0.35f)
+                    ambientColor = AugustColor.Navy.copy(alpha = 0.08f),
+                    spotColor = AugustColor.Navy.copy(alpha = 0.08f)
                 )
                 .clip(shellShape)
-                // 2026 minimalist pass: translucent instead of solid Navy,
-                // closer to iOS's translucent (pre-backdrop-blur) tab bar
-                // treatment. NOTE: true backdrop blur (blurring whatever
-                // scrolls underneath the bar) is not implemented here --
-                // Modifier.blur blurs a composable's OWN children, not the
-                // content behind it in z-order, so applying it to this Row
-                // would blur the nav icons/labels themselves, not the
-                // content behind them. Real backdrop blur needs either a
-                // captured-layer technique or a library (e.g. Haze, not a
-                // current dependency of this project) -- out of scope for
-                // this pass. Translucency + a stronger shadow is the
-                // honest, dependency-free approximation.
-                .background(AugustColor.Navy)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -240,18 +178,9 @@ private fun AugustDestination(
         MainTab.Settings -> stringResource(R.string.tab_settings)
     }
 
-    // 2026 GUI pass 2 (B3, opt-in per user's choice): iOS's native tab bar
-    // has no background pill at all -- only a tint/weight change on
-    // selection. Previously this button got a white rounded "container"
-    // pill behind the whole control PLUS a separate lime tile behind just
-    // the icon when selected; both are removed. Selected state is carried
-    // by content colour (label switches to AugustColor.Lime, bold weight)
-    // and by the glyph itself (AugustNavGlyph: full Lime, heavier stroke,
-    // animated). No fill sits behind the control, so every colour used here
-    // must be bright enough to read directly on the Navy bar -- see the
-    // BITLUT_NAV_GLYPHS_2026_10_06 note above for the measured contrasts.
+    // Selected surface and glyph both follow the current Material theme.
     val contentColor by animateColorAsState(
-        targetValue = if (selected) AugustColor.Lime else AugustColor.DarkSecondaryText,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(AugustMotion.DefaultMs, easing = AugustMotion.StandardEasing),
         label = "destinationContent"
     )
@@ -289,6 +218,7 @@ private fun AugustDestination(
                 rotationZ = pressTilt
             }
             .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .border(
                 width = if (focused) 2.dp else 0.dp,
                 color = if (focused) AugustColor.Purple else Color.Transparent,
@@ -319,17 +249,7 @@ private fun AugustDestination(
     }
 }
 
-/**
- * Bottom-nav glyphs, drawn on a 24x24 grid so they stay crisp at any density
- * and can animate their own geometry (an ImageVector cannot).
- *
- * Colour: Lime when selected, Lime at 72% when idle (never dark -- the bar is
- * Navy in both themes), Tangerine while pressed and for a short hold after.
- * Motion: selecting overshoots a spring (calendar dot pops, gear turns one
- * tooth, dumbbell plates and cutlery tips grow a little); pressing squeezes
- * the dot, kicks the gear, lifts the binders and tips the dumbbell / cutlery.
- * BITLUT_NAV_GLYPHS_2026_10_06
- */
+/** Crisp vector glyphs with restrained, theme-aware selection motion. */
 @Composable
 private fun AugustNavGlyph(
     tab: MainTab,
@@ -338,9 +258,9 @@ private fun AugustNavGlyph(
 ) {
     val color by animateColorAsState(
         targetValue = when {
-            highlighted -> AugustColor.Tangerine
-            selected -> AugustColor.Lime
-            else -> NAV_GLYPH_IDLE_COLOR
+            highlighted -> MaterialTheme.colorScheme.primary
+            selected -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
         label = "navGlyphColor"
@@ -539,75 +459,4 @@ private const val GEAR_ROOT_HALF_ANGLE = 13f
 private fun polar(centre: Offset, radius: Float, degrees: Float): Offset {
     val radians = (degrees * PI / 180.0).toFloat()
     return Offset(centre.x + radius * cos(radians), centre.y + radius * sin(radians))
-}
-
-/** Circular sync button for the Today header (moved out of the navbar 2026-10-15). */
-@Composable
-internal fun AugustSyncAction(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val focused by interactionSource.collectIsFocusedAsState()
-    val shape = remember { RoundedCornerShape(24.dp) }
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) AugustMotion.PrimaryPressScale else 1f,
-        animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
-        label = "syncPressScale"
-    )
-    val pressDepth by animateDpAsState(
-        targetValue = if (pressed) AugustMotion.PressTranslationDp.dp else 0.dp,
-        animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
-        label = "syncPressDepth"
-    )
-    val pressTilt by animateFloatAsState(
-        targetValue = if (pressed) AugustMotion.SyncPressTiltDegrees else 0f,
-        animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
-        label = "syncPressTilt"
-    )
-    val rotation by animateFloatAsState(
-        targetValue = if (pressed) AugustMotion.SyncIconPressRotationDegrees else 0f,
-        animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
-        label = "syncPressRotation"
-    )
-    val fill by animateColorAsState(
-        targetValue = if (pressed) AugustColor.TangerineActive else AugustColor.Tangerine,
-        animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
-        label = "syncFill"
-    )
-
-    // Tangerine fill + Ink icon keep the sync action's established look
-    // (Ink on Tangerine ~6.9:1, see AugustColor.Tangerine); only the size
-    // and shape changed when it moved from the navbar to the header.
-    Box(
-        modifier = modifier
-            .size(SYNC_ACTION_SIZE)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationY = pressDepth.toPx()
-                rotationZ = pressTilt
-            }
-            .clip(shape)
-            .background(fill)
-            .border(
-                width = if (focused) 2.dp else 0.dp,
-                color = if (focused) AugustColor.Purple else Color.Transparent,
-                shape = shape
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Refresh,
-            contentDescription = stringResource(R.string.sync_now),
-            tint = AugustColor.Ink,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer { rotationZ = rotation }
-        )
-    }
 }

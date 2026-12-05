@@ -504,7 +504,7 @@ class MainActivity : ComponentActivity() {
                         requestGoogleHealthPermissions()
                     },
                     onCompleted = { success -> syncViewModel.markSyncCompleted(success) },
-                    onDashboardRefresh = { refreshDashboardAfterSync() }
+                    onDashboardRefresh = { dashboardViewModel.refresh(force = true) }
                 )
             } finally {
                 manualSyncTriggerInFlight.set(false)

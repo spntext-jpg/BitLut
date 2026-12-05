@@ -345,28 +345,74 @@ class GoogleHealthManager(
 
     override suspend fun exportDiagnostic(): ExportDiagnostic {
         val client = resolveClient() ?: return ExportDiagnostic(available = false)
-        val granted = grantedPermissionsOrEmpty()
-        val readPermission = androidx.health.connect.client.permission.HealthPermission
-            .getReadPermission(ExerciseSessionRecord::class)
-        if (readPermission !in granted) return ExportDiagnostic(available = true, canRead = false)
-        val response = client.readRecords(
-            ReadRecordsRequest(
-                recordType = ExerciseSessionRecord::class,
-                timeRangeFilter = TimeRangeFilter.between(Instant.now().minusSeconds(7 * 86400L), Instant.now()),
-                dataOriginFilter = setOf(DataOrigin(context.packageName)),
-                ascendingOrder = false,
-                pageSize = 100
-            )
-        )
-        return ExportDiagnostic(
-            available = true,
-            canRead = true,
-            workoutCount = response.records.size,
-            hasMore = !response.pageToken.isNullOrEmpty(),
-            newestEnd = response.records.maxOfOrNull { it.endTime.toEpochMilli() },
-            backgroundRead = canReadInBackground()
-        )
+        // Fresh permission snapshot for explicit diagnostics, not the normal cached view.
+        val granted = client.permissionController.getGrantedPermissions()
+        val end = Instant.now()
+        val start = end.minusSeconds(7 * 86400L)
+        val origin = context.packageName
+        val probes = mutableListOf<ExportRecordProbe>()
+        var interrupted = false
+        var newestWorkout: Long? = null
+        suspend fun <T : Record> checkType(label: String, type: KClass<T>) {
+            val permission = androidx.health.connect.client.permission.HealthPermission.getReadPermission(type)
+            if (permission !in granted) {
+                probes += ExportRecordProbe(label, ExportProbeStatus.NO_PERMISSION)
+                return
+            }
+            if (interrupted) {
+                probes += ExportRecordProbe(label, ExportProbeStatus.UNAVAILABLE)
+                return
+            }
+            try {
+                val response = client.readRecords(ReadRecordsRequest(
+                    recordType = type, timeRangeFilter = TimeRangeFilter.between(start, end),
+                    dataOriginFilter = setOf(DataOrigin(origin)), ascendingOrder = false, pageSize = 100
+                ))
+                val metadata = response.records.map { it.metadata }
+                if (type == ExerciseSessionRecord::class) newestWorkout = response.records.filterIsInstance<ExerciseSessionRecord>().maxOfOrNull { it.endTime.toEpochMilli() }
+                probes += ExportRecordProbe(label, ExportProbeStatus.READ, metadata.size,
+                    !response.pageToken.isNullOrEmpty(),
+                    metadata.count { !it.clientRecordId.isNullOrBlank() && it.clientRecordVersion > 0 },
+                    metadata.count { it.recordingMethod == Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED },
+                    metadata.count { it.recordingMethod == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED },
+                    metadata.count { it.device != null }, metadata.count { it.dataOrigin.packageName == origin })
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                probes += ExportRecordProbe(label, ExportProbeStatus.UNAVAILABLE)
+                // Never storm a provider after quota/binder failure or a stale permission result.
+                interrupted = true
+                invalidateClientCache()
+                AppLogger.w(TAG, "Export diagnostic interrupted: ${error.javaClass.simpleName}")
+            }
+        }
+        checkType("ExerciseSession", ExerciseSessionRecord::class)
+        checkType("Steps", StepsRecord::class)
+        checkType("Distance", DistanceRecord::class)
+        checkType("ActiveCaloriesBurned", ActiveCaloriesBurnedRecord::class)
+        checkType("FloorsClimbed", FloorsClimbedRecord::class)
+        checkType("ElevationGained", ElevationGainedRecord::class)
+        val backgroundRead = if (interrupted) false else try { canReadInBackground() }
+        catch (cancel: CancellationException) { throw cancel }
+        catch (_: Exception) { false }
+        return ExportDiagnostic(true, origin, start.toEpochMilli(), end.toEpochMilli(), probes,
+            installedSignerFingerprints(), backgroundRead, newestWorkout, interrupted)
     }
+
+    /** APK identity, not a health-record signature or proof of sensor authenticity. */
+    @Suppress("DEPRECATION")
+    private fun installedSignerFingerprints(): List<String> = try {
+        val manager = context.packageManager
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners.orEmpty()
+        } else {
+            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures.orEmpty()
+        }
+        signatures.map { signature ->
+            java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString(":") { byte -> "%02X".format(Locale.ROOT, byte.toInt() and 0xff) }
+        }.sorted()
+    } catch (_: Exception) { emptyList() }
 
     override fun requiredPermissions(): Set<String> = HealthPermissionPolicy.syncPermissions
 
@@ -1249,7 +1295,7 @@ class GoogleHealthManager(
                 caloriesKcal = todayActivity?.caloriesKcal ?: 0.0,
                 workoutMinutesToday = todayActivity?.workoutMinutes ?: 0L,
                 activeHoursToday = 0,
-                recentWorkouts = displayedWorkouts,
+                recentWorkouts = displayedWorkouts + activityWindow.workouts.drop(2),
                 dailyActivity = activityWindow.dailyActivity
             )
         } catch (e: CancellationException) {

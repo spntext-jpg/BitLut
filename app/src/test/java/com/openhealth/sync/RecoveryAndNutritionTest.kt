@@ -93,4 +93,35 @@ class RecoveryAndNutritionTest {
         assertFalse(ProviderFailurePolicy.shouldDefer(IllegalArgumentException("Invalid interval")))
         assertFalse(ProviderFailurePolicy.shouldDefer(SecurityException("Permission missing")))
     }
+    @Test fun allMealPresetsUseExistingReferenceFoodsAndValidPortions() {
+        val catalog = foods().associateBy { it.id }
+        val presets = com.openhealth.sync.data.MealRecipeCatalog.presets
+        assertEquals(24, presets.size)
+        assertEquals(24, presets.map { it.id }.distinct().size)
+        presets.forEach { preset ->
+            val ingredients = preset.ingredients.map { (id, grams) ->
+                val food = requireNotNull(catalog[id])
+                MealIngredient.fromFood(food, food.nameEn, grams)
+            }
+            val total = MealIngredient.total(ingredients)
+            val entry = FoodEntry(1, 20000, MealType.LUNCH, preset.nameEn, total.kcal, total.grams,
+                total.protein, total.fat, total.carbs, ingredients = ingredients)
+            NutritionJournalPrefs.validate(entry)
+            assertEquals(entry, NutritionJournalPrefs.decode(NutritionJournalPrefs.encode(listOf(entry))).single())
+        }
+    }
+
+    @Test fun compositeMealRescalingAndLegacySnapshotsAreExact() {
+        val banana = foods().single { it.fdcId == 173944 }
+        val one = MealIngredient.fromFood(banana, "Banana", 100.0)
+        val two = one.rescale(150.5)
+        assertEquals(one.kcal * 1.505, two.kcal, 0.00001)
+        assertEquals(150.5, two.grams, 0.0)
+        assertEquals(one, one.rescale(100.0))
+        val entry = FoodEntry(1, 1, MealType.SNACK, "Banana", two.kcal, two.grams, two.protein, two.fat, two.carbs, ingredients = listOf(two))
+        NutritionJournalPrefs.validate(entry)
+        assertThrows(IllegalArgumentException::class.java) { NutritionJournalPrefs.validate(entry.copy(kcal = two.kcal + 1)) }
+        assertThrows(IllegalArgumentException::class.java) { NutritionJournalPrefs.validate(entry.copy(ingredients = listOf(two, two))) }
+        assertThrows(IllegalArgumentException::class.java) { one.rescale(Double.NaN) }
+    }
 }

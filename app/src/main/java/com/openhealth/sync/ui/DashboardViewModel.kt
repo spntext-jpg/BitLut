@@ -57,6 +57,7 @@ data class DashboardUiState(
     val workoutMinutesToday: Long = 0L,
     val activeHoursToday: Int = 0,
     val recentWorkouts: List<ActivitySessionData> = emptyList(),
+    val dailyActivity: List<com.openhealth.sync.data.DailyActivitySummary> = emptyList(),
     // ── Sprint 4: insights & trends (activity-only) ──────────────────────
     val bestStepsDay: PersonalRecord? = null,
     val bestDistanceDay: PersonalRecord? = null,
@@ -287,11 +288,11 @@ class DashboardViewModel(
         lastLiveLoadStartedAtMs = now
         val generation = ++loadGeneration
         if (force) loadJob?.cancel()
+        _state.update { it.copy(isRefreshing = true) }
         loadJob = viewModelScope.launch {
             // Keep the Summary capsule up for exactly as long as THIS live read
             // is in flight. The generation guard stops a superseded (cancelled)
             // load from clearing the flag that a newer load has just raised.
-            _state.update { it.copy(isRefreshing = true) }
             coroutineContext.job.invokeOnCompletion { _ ->
                 if (generation == loadGeneration) {
                     _state.update { it.copy(isRefreshing = false) }
@@ -419,6 +420,7 @@ class DashboardViewModel(
             workoutMinutesToday = snapshot.workoutMinutesToday,
             activeHoursToday = snapshot.activeHoursToday,
             recentWorkouts = snapshot.recentWorkouts,
+            dailyActivity = snapshot.dailyActivity,
             elevationMetersToday = todayActivity?.elevationMeters ?: 0.0,
             floorsToday = todayActivity?.floors ?: 0.0,
             elevationMeters7d = currentDays.sumOf { it.elevationMeters },

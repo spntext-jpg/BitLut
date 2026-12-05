@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.openhealth.sync.ui.theme.AugustColor
 
 /** Uses the actual available window, including split-screen, rather than physical device size. */
 @Composable
@@ -27,7 +26,7 @@ internal fun AdaptiveBitLutScaffold(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = maxWidth >= 600.dp
         Row(Modifier.fillMaxSize()) {
-            if (expanded) NavigationRail(containerColor = AugustColor.Navy, contentColor = AugustColor.Surface) {
+            if (expanded) NavigationRail(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                 Spacer(Modifier.height(24.dp))
                 MainTab.entries.forEach { tab ->
                     val label = stringResource(when (tab) {
@@ -42,9 +41,9 @@ internal fun AdaptiveBitLutScaffold(
                         }, contentDescription = null) },
                         label = { Text(label) },
                         colors = NavigationRailItemDefaults.colors(
-                            selectedIconColor = AugustColor.Lime, selectedTextColor = AugustColor.Lime,
-                            unselectedIconColor = AugustColor.DarkSecondaryText, unselectedTextColor = AugustColor.DarkSecondaryText,
-                            indicatorColor = Color.Transparent
+                            selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     )
                 }

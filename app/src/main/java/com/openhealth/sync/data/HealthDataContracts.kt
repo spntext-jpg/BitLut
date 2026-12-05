@@ -8,14 +8,42 @@ import android.content.Intent
  * Keep these interfaces activity-only for v1.9.6. Do not add sleep, pulse,
  * SpO2, HRV, stress or Activity Intensity until Huawei approval scope expands.
  */
+enum class ExportProbeStatus { READ, NO_PERMISSION, UNAVAILABLE }
+
+data class ExportRecordProbe(
+    val type: String,
+    val status: ExportProbeStatus,
+    val count: Int = 0,
+    val hasMore: Boolean = false,
+    val stableIds: Int = 0,
+    val autoRecorded: Int = 0,
+    val activelyRecorded: Int = 0,
+    val hasDevice: Int = 0,
+    val originMatches: Int = 0
+)
+
 data class ExportDiagnostic(
     val available: Boolean,
-    val canRead: Boolean = false,
-    val workoutCount: Int = 0,
-    val hasMore: Boolean = false,
-    val newestEnd: Long? = null,
-    val backgroundRead: Boolean = false
-)
+    val origin: String = "",
+    val windowStart: Long = 0,
+    val windowEnd: Long = 0,
+    val probes: List<ExportRecordProbe> = emptyList(),
+    val signerSha256: List<String> = emptyList(),
+    val backgroundRead: Boolean = false,
+    val newestWorkoutEnd: Long? = null,
+    val interrupted: Boolean = false
+) {
+    /** No individual record IDs, values, titles or private keys are included. */
+    fun report(): String = buildString {
+        appendLine("BitLut Health Connect export diagnostic")
+        appendLine("available=$available; origin=$origin; backgroundRead=$backgroundRead; interrupted=$interrupted")
+        if (windowStart > 0) appendLine("window=${java.time.Instant.ofEpochMilli(windowStart)} .. ${java.time.Instant.ofEpochMilli(windowEnd)}")
+        appendLine("installed APK signer SHA-256=${signerSha256.joinToString(",").ifEmpty { "unavailable" }}")
+        probes.forEach { p -> appendLine("${p.type}: ${p.status}; count=${p.count}${if (p.hasMore) "+" else ""}; stableIds=${p.stableIds}; auto=${p.autoRecorded}; active=${p.activelyRecorded}; device=${p.hasDevice}; originMatches=${p.originMatches}") }
+        newestWorkoutEnd?.let { appendLine("newestWorkoutEnd=${java.time.Instant.ofEpochMilli(it)}") }
+        append("Local read-back only; corporate ingestion is not verified.")
+    }
+}
 
 interface HealthConnectManager {
     val permissions: Set<String>

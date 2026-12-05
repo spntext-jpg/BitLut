@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-05 — Date-aware Today, composite meals, export diagnostics
+
+- Today now puts date navigation and direct meal logging before recent workouts and editable record cards. The reference-style palette mapping, card/control sizing and themed dock/rail preserve August colors and existing tabs. Selected-day activity comes from the bounded cached ledger; old historical workout metrics remain best-effort. Current records/trends stay explicitly current.
+- A single Material nested-scroll refresh state drives the stretching arrow, displaced content and one spinner; it requests manual sync, and holds through the foreground dashboard read. Static header sync action remains accessible. Existing sync lease, source notices and permission flow remain.
+- Added 24 simple bilingual meal presets using the 200 existing USDA reference foods, multi-ingredient totals and exact per-ingredient journal snapshots. Existing custom/legacy entries and privacy boundaries remain.
+- Settings now checks six exported activity types with bounded per-type results, provenance/metadata counts and copyable installed-signing-fingerprint report. Local read-back is not proof of corporate import. Health Connect pin remains 1.2.0-alpha06 after official release review.
+- Verification: patch preflight/static checks and Codespaces compile/test gates are required before commit. Device and signed-release acceptance remain open; corporate source/logs were not supplied.
+
 ## 2026-11-18 — Health Connect recovery, shared themes and offline nutrition
 
 - Deliberate 1.2.0-alpha06 Health Connect pin for August certificate/signature fixes; AAR-required compile SDK 37.0 / AGP 9.1.1 / Gradle 9.3.1 migration with explicit legacy Kotlin/DSL compatibility. Target remains 36; Huawei runtime remains pinned.

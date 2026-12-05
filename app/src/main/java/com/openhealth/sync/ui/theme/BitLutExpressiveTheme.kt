@@ -1,4 +1,5 @@
 package com.openhealth.sync.ui.theme
+import androidx.compose.ui.unit.dp
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.enableEdgeToEdge
@@ -112,6 +113,12 @@ fun BitLutExpressiveTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isDark) AugustDarkScheme else AugustLightScheme,
         typography = AugustTypography,
+        shapes = androidx.compose.material3.Shapes(
+            small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+        ),
         content = content
     )
 }

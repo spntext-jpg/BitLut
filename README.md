@@ -97,16 +97,16 @@ BitLut uses the **August** design system: Navy, Lime, Tangerine, Purple, Inter V
 
 Current UI principles:
 
-- flat outlined content cards with restrained depth;
-- pill-shaped controls and comfortable touch targets;
+- quiet 18 dp cards, 16 dp controls and a pale light-theme canvas;
+- rounded rectangular controls and comfortable touch targets;
 - Lime reserved for the primary action;
 - restrained tween motion on interactive controls;
 - no decorative bounce on static content;
-- Navy four-tab dock on compact windows and a navigation rail on larger windows;
-- four tabs: Today (steps hero with the sync button, activity and recent workouts), Workouts (general training tips), Nutrition (200 offline foods, gram-based calories/macros, custom entries and a private food log, never uploaded or written to Health Connect) and Settings;
-- a persistent high-contrast sync-status capsule that remains visible long enough to perceive in both light and dark themes.
+- theme-aware four-tab dock with a selected-tab surface, and a navigation rail on larger windows;
+- four tabs: Today (week/date navigation, direct meal calculator, workouts, records and activity), Workouts (general training tips), Nutrition (200 offline foods, 24 simple meal presets, editable ingredients, gram-based calories/macros, custom entries and a private food log, never uploaded or written to Health Connect) and Settings;
+- one elastic pull-to-sync indicator, with the content displaced until sync and the dashboard refresh finish.
 
-Settings groups source/sync actions, the steps goal, appearance, shared-workout verification and local logs. Nutrition has an optional user-entered calorie target.
+Settings groups source/sync actions, the steps goal, appearance, six-category export verification and copyable provenance report and local logs. Nutrition has an optional user-entered calorie target.
 
 ## Production stack
 

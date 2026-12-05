@@ -32,7 +32,7 @@ internal object AugustColor {
     val Ink = Color(0xFF151728)
     val InkSoft = Color(0xFF292C3E)
     val Muted = Color(0xFF6F7385)
-    val Canvas = Color(0xFFF7F8FC)
+    val Canvas = Color(0xFFF1F1F6)
     val Surface = Color(0xFFFFFFFF)
     val Soft = Color(0xFFF2F3F7)
 
@@ -117,10 +117,10 @@ internal object AugustRadius {
     val Compact = 14.dp
     val Control = 16.dp
     val Pill = 999.dp
-    val Button = Pill
-    val Card = 24.dp
+    val Button = Control
+    val Card = 18.dp
     val WorkSurface = 26.dp
-    val Hero = 32.dp
+    val Hero = 20.dp
 }
 
 /** Section 5 spacing scale, verbatim: 0,2,4,6,8,10,12,14,16,18,20,22,24,28,

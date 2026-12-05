@@ -5,9 +5,8 @@ import android.content.SharedPreferences
 import com.openhealth.sync.data.remote.HuaweiConfig
 
 /**
- * The reorderable/hideable cards on the Today screen, below the pinned Steps
- * hero card (Steps itself is not part of this list -- it always stays first,
- * it's the screen's anchor). Order here is only the fallback DEFAULT_ORDER;
+ * The reorderable/hideable workout and record cards on Today, below the pinned
+ * date selector and nutrition card; the activity summary follows them. Order here is only the fallback DEFAULT_ORDER;
  * the person's actual order/visibility lives in DashboardCardLayoutPrefs.
  *
  * ACTIVITY_RINGS was removed (2026-08): steps synced reliably, but Huawei's
@@ -41,7 +40,7 @@ enum class DashboardCardType(val key: String) {
         // This only changes what new users (or users who reset their order)
         // see by default.
         val DEFAULT_ORDER: List<DashboardCardType> = listOf(
-            WORKOUT_LATEST, WORKOUT_PREVIOUS, LAST_7_DAYS, PERSONAL_RECORDS
+            WORKOUT_LATEST, WORKOUT_PREVIOUS, PERSONAL_RECORDS, LAST_7_DAYS
         )
 
         fun fromKey(key: String): DashboardCardType? = values().firstOrNull { it.key == key }

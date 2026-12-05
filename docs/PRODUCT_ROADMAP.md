@@ -1,6 +1,10 @@
 # BitLut Product Roadmap
 
-Updated: 2026-11-18
+## December 2026 reference GUI and sync evidence
+
+Implementation: nutrition-first date-aware Today, single elastic refresh, theme-aware dock, 24 editable meal presets and persisted multi-ingredient meals, six-category export/provenance check. Remaining gates: Codespaces compile/unit tests, CI lint/APK, physical-device UX and a correlated corporate-reader test. No dependency churn, data-origin spoofing, cloud uploader or scope expansion.
+
+Updated: 2026-12-05.
 
 Scope: the app's screen structure and UI direction. Scaling (Huawei user cap)
 lives in `docs/SCALING_ROADMAP.md`; sync/Health Connect bugs live in

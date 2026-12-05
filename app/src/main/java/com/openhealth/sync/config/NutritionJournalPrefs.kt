@@ -29,7 +29,8 @@ data class FoodEntry(
     val protein: Double? = null,
     val fat: Double? = null,
     val carbs: Double? = null,
-    val foodId: String? = null
+    val foodId: String? = null,
+    val ingredients: List<MealIngredient> = emptyList()
 ) {
     val hasMacros: Boolean get() = protein != null && fat != null && carbs != null
 }
@@ -101,6 +102,18 @@ class NutritionJournalPrefs(context: Context) {
         private val lock = Any()
 
         internal fun validate(entry: FoodEntry) {
+            require(entry.ingredients.size <= 30)
+            if (entry.ingredients.isNotEmpty()) {
+                require(entry.foodId == null && entry.name.isNotBlank())
+                require(entry.ingredients.map { it.foodId }.distinct().size == entry.ingredients.size)
+                entry.ingredients.forEach { it.validate() }
+                val total = MealIngredient.total(entry.ingredients)
+                require(entry.grams != null && kotlin.math.abs(entry.grams - total.grams) < 0.00001)
+                require(entry.protein != null && kotlin.math.abs(entry.protein - total.protein) < 0.00001)
+                require(entry.fat != null && kotlin.math.abs(entry.fat - total.fat) < 0.00001)
+                require(entry.carbs != null && kotlin.math.abs(entry.carbs - total.carbs) < 0.00001)
+                require(kotlin.math.abs(entry.kcal - total.kcal) < 0.00001)
+            }
             require(entry.kcal.isFinite() && entry.kcal in 0.0..MAX_KCAL.toDouble())
             require(entry.grams == null || entry.grams.isFinite() && entry.grams > 0 && entry.grams <= 5000)
             require(listOf(entry.protein, entry.fat, entry.carbs).all { it == null || it.isFinite() && it in 0.0..5000.0 })
@@ -116,7 +129,10 @@ class NutritionJournalPrefs(context: Context) {
                     id = item.getLong("id"), epochDay = item.getLong("day"),
                     meal = MealType.fromKey(item.optString("meal")), name = item.optString("name"), kcal = item.getDouble("kcal"),
                     grams = optional("grams"), protein = optional("protein"), fat = optional("fat"), carbs = optional("carbs"),
-                    foodId = item.optString("foodId").takeIf { it.isNotBlank() }
+                    foodId = item.optString("foodId").takeIf { it.isNotBlank() },
+                    ingredients = if (!item.has("ingredients")) emptyList() else item.getJSONArray("ingredients").let { ingredients ->
+                        (0 until ingredients.length()).map { MealIngredient.decode(ingredients.getJSONObject(it)) }
+                    }
                 ).also(::validate)
             }
         }
@@ -126,7 +142,8 @@ class NutritionJournalPrefs(context: Context) {
                 validate(entry)
                 put(JSONObject().put("id", entry.id).put("day", entry.epochDay).put("meal", entry.meal.key)
                     .put("name", entry.name).put("kcal", entry.kcal).put("grams", entry.grams)
-                    .put("protein", entry.protein).put("fat", entry.fat).put("carbs", entry.carbs).put("foodId", entry.foodId))
+                    .put("protein", entry.protein).put("fat", entry.fat).put("carbs", entry.carbs).put("foodId", entry.foodId)
+                    .apply { if (entry.ingredients.isNotEmpty()) put("ingredients", JSONArray().apply { entry.ingredients.forEach { put(it.encode()) } }) })
             }
         }.toString()
     }

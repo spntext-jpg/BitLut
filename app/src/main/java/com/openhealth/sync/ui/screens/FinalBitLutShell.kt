@@ -3,12 +3,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,9 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -158,6 +151,8 @@ fun FinalBitLutShell(
     onSourceNoticeDismissed: () -> Unit = {},
     importViewModel: ImportViewModel) {
     var selected by rememberSaveable { mutableStateOf(MainTab.Today) }
+    var nutritionEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dashboardEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var showArchiveImport by rememberSaveable { mutableStateOf(false) }
     var showCardLayoutEditor by rememberSaveable { mutableStateOf(false) }
     var cardLayoutVersion by rememberSaveable { mutableStateOf(0) }
@@ -182,8 +177,7 @@ fun FinalBitLutShell(
         }
     }
 
-    // August v3 keeps navigation as a stable Navy anchor. Scaffold owns
-    // content insets normally; no blur-source or measured-clearance plumbing.
+    // The dock follows the active theme. Scaffold owns the content insets.
 
     AdaptiveBitLutScaffold(
         selected = selected,
@@ -220,15 +214,17 @@ fun FinalBitLutShell(
                 )
             } else when (selected) {
                 MainTab.Today -> SummaryScreen(
-                    palette, dashboardState, syncState.selectedDataSource, onRefresh, wrappedOnRequestGoogle,
+                    palette, dashboardState, syncState.selectedDataSource, wrappedOnRequestGoogle,
                     onSyncNow = onSyncNow,
                     onEditLayout = { showCardLayoutEditor = true },
                     cardLayoutVersion = cardLayoutVersion,
-                    onOpenNutrition = { selected = MainTab.Nutrition },
+                    selectedEpochDay = dashboardEpochDay,
+                    onDaySelected = { dashboardEpochDay = it },
+                    onOpenNutrition = { day -> nutritionEpochDay = day; selected = MainTab.Nutrition },
                     isSyncing = syncState.isSyncing || dashboardState.isRefreshing
                 )
                 MainTab.Workouts -> WorkoutsScreen(palette = palette)
-                MainTab.Nutrition -> NutritionScreen(palette = palette)
+                MainTab.Nutrition -> NutritionScreen(palette = palette, initialEpochDay = nutritionEpochDay)
                 MainTab.Settings -> SettingsScreen(palette, syncState, onRefresh, wrappedOnRequestGoogle, onRequestHuawei, onSyncNow,
                     onImportArchive = { showArchiveImport = true },
                     onViewLogs = { showLogViewer = true },
@@ -450,146 +446,131 @@ private fun SummaryScreen(
     palette: BitPalette,
     state: DashboardUiState,
     dataSource: HealthDataSource,
-    onRefresh: () -> Unit,
     onRequestGoogle: () -> Unit,
     onSyncNow: () -> Unit,
     onEditLayout: () -> Unit,
     cardLayoutVersion: Int,
-    onOpenNutrition: () -> Unit,
+    selectedEpochDay: Long?,
+    onDaySelected: (Long?) -> Unit,
+    onOpenNutrition: (Long) -> Unit,
     isSyncing: Boolean = false
 ) {
     val context = LocalContext.current
     val orderedCards = remember(cardLayoutVersion) {
         com.openhealth.sync.config.DashboardCardLayoutPrefs(context).orderedVisibleCards()
     }
-    // 2026-10-16 (stage 3): the greeting row and the freshness/sync line live
-    // inside the dark hero panel in every state (locked, loading, loaded), so the
-    // Sync button is never missing. Each state hands this slot to its own hero card.
-    val panelHeader: @Composable () -> Unit = {
-        TodayPanelHeader(
-            // BitLut has no account or name, so the greeting carries none.
-            palette = palette,
-            greeting = greetingText(),
-            status = formatDashboardSourceStatus(
-                source = dataSource,
-                lastUpdatedAtMs = state.lastUpdatedAtMs,
-                isFromCache = state.isFromCache
-            ),
-            // One UI signal covers UI-triggered work plus actually RUNNING
-            // tagged background SyncWorker instances. Header layout stays stable.
-            isSyncing = isSyncing,
-            onEditClick = onEditLayout,
-            onSyncClick = onSyncNow
-        )
-    }
-    // 2026 GUI pass 2 (B5): additive pull-to-refresh, not a replacement for
-    // the header's dedicated sync button (AugustSyncAction, in the navbar
-    // until 2026-10-15). Pull-to-refresh calls onRefresh (status + cache
-    // refresh); the button calls onSyncNow (a real sync). isSyncing already
-    // exists as a param and doubles as PullToRefreshBox's isRefreshing.
-    PullToRefreshBox(
-        isRefreshing = isSyncing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize()
-    ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // The locked state has no steps hero, so it gets a header-only panel; the
-        // loading and loaded states carry the header inside their own hero card.
-        if (state.showConnectLockScreen) {
-            item { TodayHeaderCard(palette = palette, header = panelHeader) }
-        }
+    val today = journalToday()
+    val day = selectedEpochDay?.let(java.time.LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
+    var mealEditorDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val historical = day != today
+    val dayActivity = state.dailyActivity.firstOrNull { it.date == day }
+    val startOfDay = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val endExclusive = day.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val displayedState = if (historical) state.copy(
+        recentWorkouts = state.recentWorkouts.filter { it.startTimeMs >= startOfDay && it.startTimeMs < endExclusive },
+        stepsToday = 0L
+    ) else state
+    val status = formatDashboardSourceStatus(dataSource, state.lastUpdatedAtMs, state.isFromCache)
 
-        when {
-            state.showConnectLockScreen -> item {
-                MinimalMetricCard(
-                    palette = palette,
-                    title = stringResource(R.string.connect_google_title),
-                    value = stringResource(R.string.no_data_short),
-                    unit = stringResource(R.string.connect_google_button),
-                    accent = HealthAccent.mind(),
-                    icon = Icons.Rounded.Cloud,
-                    onClick = onRequestGoogle
-                )
+    SpringRefreshLayout(isSyncing, onSyncNow) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "header") {
+                TodayDateHeader(palette, today, day, status, isSyncing,
+                    onDaySelected = { onDaySelected(if (it == today) null else it.toEpochDay()) },
+                    onEdit = onEditLayout, onSync = onSyncNow)
             }
-
-            state.isLoading && state.stepsToday == 0L && state.recentWorkouts.isEmpty() -> item {
-                DashboardLoadingCard(palette = palette, header = panelHeader)
+            item(key = "nutrition") {
+                NutritionDashboardCard(palette, day, onAdd = { mealEditorDay = day.toEpochDay() },
+                    onOpen = { onOpenNutrition(day.toEpochDay()) })
             }
-
-            else -> {
-                item {
-                    StepsHeroCard(
-                        palette = palette,
-                        header = panelHeader,
-                        title = stringResource(R.string.steps_today),
-                        stepsValue = formatNumber(state.stepsToday),
-                        goalValue = state.stepsGoal.takeIf { it > 0 }?.let { formatNumber(it) },
-                        progress = state.stepsProgress,
-                        progressText = stepsGoalProgressText(state.stepsToday, state.stepsGoal),
-                        stats = listOf(
-                            HeroStat(
-                                icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                                label = stringResource(R.string.distance_short_title),
-                                value = formatOneDecimal(state.distanceMeters / 1000.0),
-                                unit = stringResource(R.string.hero_unit_km)
-                            ),
-                            HeroStat(
-                                icon = Icons.Rounded.LocalFireDepartment,
-                                label = stringResource(R.string.workout_stat_calories_label),
-                                // 0 means "no calorie data" far more often than "burned
-                                // nothing" (source-dependent), so show a dash, not 0 kcal.
-                                value = if (state.caloriesKcal > 0.0) {
-                                    formatNumber(Math.round(state.caloriesKcal))
-                                } else {
-                                    stringResource(R.string.no_data_short)
-                                },
-                                unit = stringResource(R.string.hero_unit_kcal)
-                            ),
-                            HeroStat(
-                                icon = Icons.Rounded.Schedule,
-                                label = stringResource(R.string.dashboard_section_workouts),
-                                value = formatNumber(state.workoutMinutesToday),
-                                unit = stringResource(R.string.hero_unit_min)
+            when {
+                state.showConnectLockScreen -> item(key = "connection") {
+                    MinimalMetricCard(palette = palette, title = stringResource(R.string.connect_google_title),
+                        value = stringResource(R.string.no_data_short), unit = stringResource(R.string.connect_google_button),
+                        accent = HealthAccent.mind(), icon = Icons.Rounded.Cloud, onClick = onRequestGoogle)
+                }
+                state.isLoading && state.stepsToday == 0L && state.recentWorkouts.isEmpty() -> item(key = "loading") {
+                    SoftCard(palette) { Text(stringResource(R.string.status_syncing), color = palette.secondaryText) }
+                }
+                else -> {
+                    var previousGroup: DashboardCardGroup? = null
+                    orderedCards.forEach { cardType ->
+                        val group = cardType.dashboardGroup()
+                        if (group != previousGroup) {
+                            item {
+                                Text(stringResource(group.labelRes), color = palette.text,
+                                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                                if (historical && group == DashboardCardGroup.WORKOUTS) {
+                                    Text(stringResource(R.string.dashboard_history_workouts_note), color = palette.secondaryText,
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                                }
+                                if (historical && group != DashboardCardGroup.WORKOUTS) {
+                                    Text(stringResource(R.string.dashboard_history_records_note), color = palette.secondaryText,
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            previousGroup = group
+                        }
+                        item(key = cardType.key) { DashboardOrderedCard(palette, displayedState, cardType) }
+                    }
+                    if (historical) item(key = "historical-activity") {
+                        SoftCard(palette) {
+                            Text(stringResource(R.string.dashboard_selected_day_activity), color = palette.text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                            if (dayActivity == null) Text(stringResource(R.string.dashboard_history_unavailable), color = palette.secondaryText)
+                            else {
+                                Text(stringResource(R.string.dashboard_selected_day_steps, formatNumber(dayActivity.steps)), color = palette.text)
+                                Text(stringResource(R.string.dashboard_selected_day_distance, formatOneDecimal(dayActivity.distanceMeters / 1000.0)), color = palette.secondaryText)
+                                Text(stringResource(R.string.dashboard_selected_day_minutes, formatNumber(dayActivity.workoutMinutes)), color = palette.secondaryText)
+                            }
+                        }
+                    }
+                    if (!historical) item(key = "today-activity") {
+                        StepsHeroCard(
+                            palette = palette,
+                            title = stringResource(R.string.steps_today),
+                            stepsValue = formatNumber(state.stepsToday),
+                            goalValue = state.stepsGoal.takeIf { it > 0 }?.let { formatNumber(it) },
+                            progress = state.stepsProgress,
+                            progressText = stepsGoalProgressText(state.stepsToday, state.stepsGoal),
+                            stats = listOf(
+                                HeroStat(
+                                    icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                    label = stringResource(R.string.distance_short_title),
+                                    value = formatOneDecimal(state.distanceMeters / 1000.0),
+                                    unit = stringResource(R.string.hero_unit_km)
+                                ),
+                                HeroStat(
+                                    icon = Icons.Rounded.LocalFireDepartment,
+                                    label = stringResource(R.string.workout_stat_calories_label),
+                                    // 0 means "no calorie data" far more often than "burned
+                                    // nothing" (source-dependent), so show a dash, not 0 kcal.
+                                    value = if (state.caloriesKcal > 0.0) {
+                                        formatNumber(Math.round(state.caloriesKcal))
+                                    } else {
+                                        stringResource(R.string.no_data_short)
+                                    },
+                                    unit = stringResource(R.string.hero_unit_kcal)
+                                ),
+                                HeroStat(
+                                    icon = Icons.Rounded.Schedule,
+                                    label = stringResource(R.string.dashboard_section_workouts),
+                                    value = formatNumber(state.workoutMinutesToday),
+                                    unit = stringResource(R.string.hero_unit_min)
+                                )
                             )
                         )
-                    )
-                }
-
-                // 2026 GUI pass 2 (B1): light, unboxed section labels above
-                // runs of same-group cards, Apple Health style. Cards stay
-                // in the person's own custom order (orderedCards) -- this
-                // never re-sorts them by group, it only labels *consecutive*
-                // same-group runs as they already appear. If someone
-                // interleaves a workout card between two non-workout cards,
-                // each run gets its own (repeated) label rather than
-                // silently reordering their layout.
-                var previousGroup: DashboardCardGroup? = null
-                orderedCards.forEach { cardType ->
-                    val group = cardType.dashboardGroup()
-                    if (group != previousGroup) {
-                        item {
-                            Text(
-                                text = stringResource(group.labelRes),
-                                color = palette.secondaryText,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                            )
-                        }
-                        previousGroup = group
-                    }
-                    item {
-                        DashboardOrderedCard(palette = palette, state = state, cardType = cardType)
                     }
                 }
             }
         }
-        item(key = "nutrition-today") { NutritionDashboardCard(palette, onOpenNutrition) }
     }
+    mealEditorDay?.let { epochDay ->
+        DashboardMealEditor(palette, epochDay, onDismiss = { mealEditorDay = null })
     }
 }
 
@@ -890,14 +871,15 @@ private fun dashboardCardLabel(type: com.openhealth.sync.config.DashboardCardTyp
  */
 private enum class DashboardCardGroup(val labelRes: Int) {
     ACTIVITY(R.string.dashboard_section_activity),
-    WORKOUTS(R.string.dashboard_section_workouts)
+    WORKOUTS(R.string.dashboard_section_workouts),
+    RECORDS(R.string.insights_personal_records_title)
 }
 
 private fun com.openhealth.sync.config.DashboardCardType.dashboardGroup(): DashboardCardGroup = when (this) {
     com.openhealth.sync.config.DashboardCardType.WORKOUT_LATEST,
     com.openhealth.sync.config.DashboardCardType.WORKOUT_PREVIOUS -> DashboardCardGroup.WORKOUTS
+    com.openhealth.sync.config.DashboardCardType.PERSONAL_RECORDS -> DashboardCardGroup.RECORDS
     com.openhealth.sync.config.DashboardCardType.LAST_7_DAYS,
-    com.openhealth.sync.config.DashboardCardType.PERSONAL_RECORDS,
     com.openhealth.sync.config.DashboardCardType.STREAK -> DashboardCardGroup.ACTIVITY
 }
 
@@ -2121,7 +2103,7 @@ private fun PillActionButton(
         animationSpec = tween(AugustMotion.FastMs, easing = AugustMotion.StandardEasing),
         label = animationLabel
     )
-    val shape = RoundedCornerShape(AugustRadius.Pill)
+    val shape = RoundedCornerShape(AugustRadius.Control)
 
     Button(
         onClick = onClick,
@@ -2218,14 +2200,6 @@ internal fun SecondaryButton(
     )
 }
 
-// Summary metadata gets one stable row: source/freshness at rest, sync state
-// while work is actually running. The sync state is rendered immediately as a
-// high-contrast August capsule instead of fading from alpha=0; SyncViewModel
-// guarantees a short minimum dwell time so fast runs cannot disappear between
-// Compose frames. Fixed height still prevents the 2026-08-30 layout jump.
-// BITLUT_FINAL_UI_SPRINT_2026_09_11
-private val HEADER_META_LINE_HEIGHT = 28.dp
-
 @Composable
 internal fun MinimalHeader(
     palette: BitPalette,
@@ -2239,124 +2213,6 @@ internal fun MinimalHeader(
         maxLines = 1,
         softWrap = false,
         modifier = Modifier.fillMaxWidth()
-    )
-}
-
-/**
- * Greeting row + freshness/sync line for the dark hero panel (2026-10-16,
- * stage 3). It lives in every Today state (locked, loading, loaded) so the Sync
- * button never disappears. Colors are fixed (the hero is Navy in both themes);
- * the content was moved here from MinimalHeader, which is now title-only.
- */
-@Composable
-private fun TodayPanelHeader(
-    palette: BitPalette,
-    greeting: String,
-    status: String?,
-    isSyncing: Boolean,
-    onEditClick: () -> Unit,
-    onSyncClick: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = greeting,
-                color = palette.text,
-                fontWeight = FontWeight.ExtraBold,
-                // The greeting ("Добрый вечер") shares the row with two 48dp buttons
-                // inside the hero's 28dp padding (about 148dp on a 360dp phone), so the
-                // size follows the measured width.
-                autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 26.sp, stepSize = 1.sp),
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(AugustRadius.Pill))
-                    .background(palette.soft)
-                    .clickable(onClick = onEditClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.Edit,
-                    contentDescription = stringResource(R.string.dashboard_edit_layout),
-                    tint = palette.secondaryText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            AugustSyncAction(onClick = onSyncClick)
-        }
-
-        if (status != null || isSyncing) {
-            Spacer(Modifier.height(3.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(HEADER_META_LINE_HEIGHT),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (isSyncing) {
-                    val statusShape = RoundedCornerShape(50)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(statusShape)
-                            .background(palette.soft)
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            color = palette.heroAccent,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.sync_status_updating),
-                            color = palette.text,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1
-                        )
-                    }
-                } else if (status != null) {
-                    Text(
-                        text = status,
-                        color = palette.secondaryText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Header-only hero panel for the locked state, which has no steps hero below it. */
-@Composable
-private fun TodayHeaderCard(palette: BitPalette, header: @Composable () -> Unit) {
-    SoftCard(palette = palette, modifier = Modifier.fillMaxWidth(), hero = true) {
-        header()
-    }
-}
-
-/** Time-of-day greeting for the Today header. */
-@Composable
-private fun greetingText(): String {
-    val hour = java.time.LocalTime.now().hour
-    return stringResource(
-        when (hour) {
-            in 5..11 -> R.string.greeting_morning
-            in 12..17 -> R.string.greeting_afternoon
-            else -> R.string.greeting_evening
-        }
     )
 }
 
@@ -2548,7 +2404,6 @@ private data class HeroStat(
 @Composable
 private fun StepsHeroCard(
     palette: BitPalette,
-    header: @Composable () -> Unit,
     title: String,
     stepsValue: String,
     goalValue: String?,
@@ -2562,8 +2417,6 @@ private fun StepsHeroCard(
         modifier = Modifier.fillMaxWidth(),
         hero = true
     ) {
-        header()
-        Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2765,58 +2618,6 @@ private fun HeroMetricBlock(
  * rather than shown as visible text, since the whole point of a shape
  * placeholder is not to show text where content will be.
  */
-@Composable
-private fun ShimmerBlock(modifier: Modifier = Modifier, onDark: Boolean, palette: BitPalette) {
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.75f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shimmerAlpha"
-    )
-    // onDark picks whether this block sits on the hero card's always-dark
-    // NavyRaised background or a regular (theme-dependent) Surface/card
-    // background -- these are two different things: the hero card is dark
-    // regardless of the app's light/dark theme (per August's design), while
-    // a regular card follows palette.dark. Conflating the two would put a
-    // near-white shimmer block on the dark hero card in light theme.
-    val base = if (onDark) AugustColor.NavySoft else (if (palette.dark) AugustColor.NavySoft else AugustColor.Soft)
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(AugustRadius.Compact))
-            .background(base.copy(alpha = alpha))
-    )
-}
-
-@Composable
-private fun DashboardLoadingCard(palette: BitPalette, header: @Composable () -> Unit) {
-    val loadingDescription = stringResource(R.string.status_syncing)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = loadingDescription },
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SoftCard(palette = palette, hero = true) {
-            header()
-            Spacer(Modifier.height(16.dp))
-            // 250dp: the hero's inner height after the 2026-10-15 tile redesign
-            // (label row ~24 + 14 + number 48 + 14 + bar 8 + 8 + "to go" ~16 + 18
-            // + tiles ~100). Estimated from the layout, not measured on a device.
-            ShimmerBlock(onDark = palette.dark, palette = palette, modifier = Modifier.fillMaxWidth().height(250.dp))
-        }
-        SoftCard(palette = palette) {
-            ShimmerBlock(onDark = false, palette = palette, modifier = Modifier.fillMaxWidth().height(96.dp))
-        }
-        SoftCard(palette = palette) {
-            ShimmerBlock(onDark = false, palette = palette, modifier = Modifier.fillMaxWidth().height(96.dp))
-        }
-    }
-}
-
 /**
  * Compact progress ring used as the icon-chip replacement on Summary tiles
  * that have a real goal to show (currently just Steps vs the daily goal).
