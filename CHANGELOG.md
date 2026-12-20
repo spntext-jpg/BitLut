@@ -1,5 +1,15 @@
 # Changelog
 
+## Liquid Glass V6.2 — Unreleased
+
+- Fixed navigation appearance when switching the application theme.
+- Replaced fixed dark navigation colors with active Material theme colors.
+- Reduced navigation opacity and removed redundant shadow layers.
+- Removed recognized opaque bottom-navigation backgrounds.
+- Removed the introductory workout guidance card.
+- Preserved dashboard viewport containment and workout data.
+- Added ten navigation appearance regression tests.
+
 ## Liquid Recovery V6.1 — Unreleased
 
 - Replaced the floating navigation shell with a translucent capsule.

@@ -16,7 +16,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -83,18 +82,8 @@ internal fun Modifier.bitLutLiquidBackdrop(): Modifier = composed {
 }
 
 @Composable
-internal fun bitLutLiquidNavigationColor(): Color {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
-
-    return scheme.surface.copy(
-        alpha = if (dark) {
-            BitLutLiquidTokens.DARK_NAV_ALPHA
-        } else {
-            BitLutLiquidTokens.LIGHT_NAV_ALPHA
-        },
-    )
-}
+internal fun bitLutLiquidNavigationColor(): androidx.compose.ui.graphics.Color =
+    androidx.compose.ui.graphics.Color.Transparent
 
 /**
  * Floating navigation surrounds its content without altering item semantics.

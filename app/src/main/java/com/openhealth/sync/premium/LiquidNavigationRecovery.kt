@@ -1,7 +1,10 @@
 package com.openhealth.sync.premium
 
+
+
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.MaterialTheme
 import android.view.View
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.DisposableEffect
@@ -19,7 +22,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -151,16 +153,51 @@ internal fun Modifier.dashboardViewportV61(): Modifier = composed {
         .clipToBounds()
 }
 
+internal object LiquidGlassAppearanceV62 {
+    const val DarkThreshold = 0.42f
+
+    fun isDark(surfaceLuminance: Float): Boolean =
+        surfaceLuminance.isFinite() &&
+            surfaceLuminance.coerceIn(0f, 1f) < DarkThreshold
+
+    fun topAlpha(dark: Boolean, reduced: Boolean): Float =
+        when {
+            reduced && dark -> 0.60f
+            reduced -> 0.55f
+            dark -> 0.35f
+            else -> 0.30f
+        }
+
+    fun bottomAlpha(dark: Boolean, reduced: Boolean): Float =
+        when {
+            reduced && dark -> 0.69f
+            reduced -> 0.64f
+            dark -> 0.46f
+            else -> 0.41f
+        }
+
+    fun edgeAlpha(dark: Boolean): Float =
+        if (dark) 0.23f else 0.72f
+}
+
 /**
- * Single translucent navigation shell.
+ * Transparent navigation treatment driven by the active application theme.
  *
- * No opaque Material navigation surface may be drawn above this layer.
- * The colored edge is rendered independently from the content.
+ * No system-theme lookup, opaque foundation, elevation shadow or duplicate
+ * Material surface is used beneath the navigation content.
  */
 internal fun Modifier.liquidNavigationV61(): Modifier = composed {
     val view = LocalView.current
     val configuration = LocalConfiguration.current
-    val dark = isSystemInDarkTheme()
+
+    val scheme = MaterialTheme.colorScheme
+    val background = scheme.background
+    val surface = scheme.surface
+
+    val dark = LiquidGlassAppearanceV62.isDark(
+        surface.luminance(),
+    )
+
     val lowPower = premiumLowPower()
 
     val navigation = remember(view) {
@@ -187,25 +224,55 @@ internal fun Modifier.liquidNavigationV61(): Modifier = composed {
         }
     }
 
-    val topColor = if (dark) {
-        Color(0xFF283448).copy(
-            alpha = if (lowPower) 0.89f else 0.66f,
+    val upperTint = if (dark) {
+        androidx.compose.ui.graphics.lerp(
+            surface,
+            Color.White,
+            0.065f,
         )
     } else {
-        Color.White.copy(
-            alpha = if (lowPower) 0.90f else 0.63f,
+        androidx.compose.ui.graphics.lerp(
+            surface,
+            Color.White,
+            0.56f,
         )
     }
 
-    val bottomColor = if (dark) {
-        Color(0xFF111B2B).copy(
-            alpha = if (lowPower) 0.93f else 0.78f,
+    val lowerTint = if (dark) {
+        androidx.compose.ui.graphics.lerp(
+            background,
+            surface,
+            0.42f,
         )
     } else {
-        Color(0xFFF0F6FF).copy(
-            alpha = if (lowPower) 0.94f else 0.76f,
+        androidx.compose.ui.graphics.lerp(
+            background,
+            surface,
+            0.55f,
         )
     }
+
+    val upperColor = upperTint.copy(
+        alpha = LiquidGlassAppearanceV62.topAlpha(
+            dark = dark,
+            reduced = lowPower,
+        ),
+    )
+
+    val lowerColor = lowerTint.copy(
+        alpha = LiquidGlassAppearanceV62.bottomAlpha(
+            dark = dark,
+            reduced = lowPower,
+        ),
+    )
+
+    val topEdge = Color.White.copy(
+        alpha = LiquidGlassAppearanceV62.edgeAlpha(dark),
+    )
+
+    val lowerEdge = scheme.outlineVariant.copy(
+        alpha = if (dark) 0.34f else 0.38f,
+    )
 
     this
         .padding(
@@ -231,28 +298,6 @@ internal fun Modifier.liquidNavigationV61(): Modifier = composed {
                 }
             }
         }
-        .graphicsLayer {
-            shape = capsule
-            clip = false
-
-            shadowElevation = if (lowPower) {
-                4.dp.toPx()
-            } else {
-                10.dp.toPx()
-            }
-
-            ambientShadowColor = if (dark) {
-                Color.Black.copy(alpha = 0.20f)
-            } else {
-                Color(0xFF263D6A).copy(alpha = 0.10f)
-            }
-
-            spotShadowColor = if (dark) {
-                Color.Black.copy(alpha = 0.31f)
-            } else {
-                Color(0xFF254978).copy(alpha = 0.16f)
-            }
-        }
         .clip(capsule)
         .drawWithCache {
             val corner = minOf(
@@ -263,73 +308,59 @@ internal fun Modifier.liquidNavigationV61(): Modifier = composed {
 
             val radius = CornerRadius(corner, corner)
 
-            val body = Brush.verticalGradient(
-                colors = listOf(topColor, bottomColor),
+            val glass = Brush.verticalGradient(
+                colors = listOf(
+                    upperColor,
+                    lowerColor,
+                ),
+                startY = 0f,
+                endY = size.height.coerceAtLeast(1f),
             )
 
-            val edge = Brush.linearGradient(
+            val rim = Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(
-                        alpha = if (dark) 0.26f else 0.84f,
+                    topEdge,
+                    topEdge.copy(
+                        alpha = if (dark) 0.085f else 0.25f,
                     ),
-                    Color.White.copy(
-                        alpha = if (dark) 0.06f else 0.28f,
-                    ),
-                    if (dark) {
-                        Color(0xFF99B6F7).copy(alpha = 0.20f)
-                    } else {
-                        Color(0xFF7A9BD0).copy(alpha = 0.26f)
-                    },
+                    lowerEdge,
                 ),
                 start = Offset.Zero,
-                end = Offset(size.width, size.height),
-            )
-
-            val reflection = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(
-                        alpha = if (dark) 0.075f else 0.16f,
-                    ),
-                    Color.Transparent,
+                end = Offset(
+                    size.width.coerceAtLeast(1f),
+                    size.height.coerceAtLeast(1f),
                 ),
-                endY = size.height.coerceAtLeast(1f) * 0.60f,
             )
 
-            val borderWidth = 1.dp.toPx()
-            val half = borderWidth / 2f
+            val strokeWidth = 0.85.dp.toPx()
+            val half = strokeWidth / 2f
 
             onDrawWithContent {
                 if (size.width > 0f && size.height > 0f) {
                     drawRoundRect(
-                        brush = body,
+                        brush = glass,
                         cornerRadius = radius,
                     )
-
-                    if (!lowPower) {
-                        drawRoundRect(
-                            brush = reflection,
-                            cornerRadius = radius,
-                        )
-                    }
                 }
 
                 drawContent()
 
                 if (
-                    size.width > borderWidth &&
-                    size.height > borderWidth
+                    size.width > strokeWidth &&
+                    size.height > strokeWidth
                 ) {
                     drawRoundRect(
-                        brush = edge,
+                        brush = rim,
                         topLeft = Offset(half, half),
                         size = Size(
-                            size.width - borderWidth,
-                            size.height - borderWidth,
+                            size.width - strokeWidth,
+                            size.height - strokeWidth,
                         ),
                         cornerRadius = CornerRadius(
                             (corner - half).coerceAtLeast(0f),
+                            (corner - half).coerceAtLeast(0f),
                         ),
-                        style = Stroke(width = borderWidth),
+                        style = Stroke(width = strokeWidth),
                     )
                 }
             }
