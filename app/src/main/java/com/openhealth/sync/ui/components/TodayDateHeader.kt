@@ -13,8 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -62,8 +60,6 @@ internal fun TodayDateHeader(palette: BitPalette, today: LocalDate, day: LocalDa
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(if (day == today) R.string.tab_today else R.string.dashboard_selected_day),
                 modifier = Modifier.weight(1f), color = palette.text, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-            FilledTonalIconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.dashboard_edit_layout), tint = accent) }
-            FilledTonalIconButton(onClick = onSync, enabled = !refreshing) { Icon(Icons.Rounded.Refresh, stringResource(R.string.sync_now), tint = accent) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onDaySelected(day.minusDays(7)) }) {

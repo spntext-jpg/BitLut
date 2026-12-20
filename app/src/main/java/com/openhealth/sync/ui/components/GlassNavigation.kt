@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -109,14 +108,7 @@ internal fun AugustBottomNav(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
-                .shadow(
-                    elevation = 3.dp,
-                    shape = shellShape,
-                    ambientColor = AugustColor.Navy.copy(alpha = 0.08f),
-                    spotColor = AugustColor.Navy.copy(alpha = 0.08f)
-                )
                 .clip(shellShape)
-                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)

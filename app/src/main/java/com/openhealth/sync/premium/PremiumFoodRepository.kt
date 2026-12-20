@@ -94,6 +94,8 @@ internal object PremiumFoodRepository {
                     nutrients = values(item),
                     category = item.getString("category"),
                     ingredients = ingredients,
+                    searchAliases = item.optString("search", ""),
+                    estimatedYield = item.optBoolean("estimatedYield", false),
                 ),
             )
         }

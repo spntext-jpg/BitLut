@@ -63,7 +63,7 @@ internal fun SpringRefreshLayout(refreshing: Boolean, onRefresh: () -> Unit, con
             }
         }
     ) {
-        Box(Modifier.fillMaxSize().offset(y = displacement)) { content() }
+        Box(Modifier.fillMaxSize()) { content() }
     }
     }
 }

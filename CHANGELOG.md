@@ -1,5 +1,14 @@
 # Changelog
 
+## Liquid Recovery V6.1 — Unreleased
+
+- Replaced the floating navigation shell with a translucent capsule.
+- Added measured dashboard containment above the bottom navigation.
+- Removed redundant navigation backgrounds and dashboard toolbar actions.
+- Added 126 ingredient-based street food and everyday recipes.
+- Added dedicated nutrition categories and expanded Russian search.
+- Added nine viewport regression tests.
+
 ## Premium Experience V6 — Unreleased
 
 - Expanded USDA-based nutrition catalog and ingredient-based meal presets.

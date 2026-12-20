@@ -51,6 +51,8 @@ internal data class PremiumFood(
     val category: String = "food",
     val originalName: String = name,
     val ingredients: List<PremiumIngredient> = emptyList(),
+    val searchAliases: String = "",
+    val estimatedYield: Boolean = false,
 ) {
     fun portion(weight: Double): PremiumNutrients {
         require(grams.isFinite() && grams > 0.0)

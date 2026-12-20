@@ -1,7 +1,8 @@
 package com.openhealth.sync
 
 
-import androidx.compose.ui.draw.clipToBounds
+
+import com.openhealth.sync.premium.dashboardViewportV61
 // BITLUT_HEALTH_RECOVERY_V3
 
 import androidx.activity.compose.BackHandler
@@ -110,7 +111,6 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -530,15 +530,9 @@ private fun SummaryScreen(
     val status = formatDashboardSourceStatus(dataSource, state.lastUpdatedAtMs, state.isFromCache)
 
     SpringRefreshLayout(isSyncing, onSyncNow) {
-        // BITLUT_DASHBOARD_FIXED_VIEWPORT_V6
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clipToBounds(),
-        ) {
-            LazyColumn(
+        LazyColumn(
             state = listState,
-            modifier = Modifier.bitLutViewport().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize(),
+            modifier = Modifier.dashboardViewportV61().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -642,7 +636,6 @@ private fun SummaryScreen(
 
                 }
             }
-        }
         }
     }
     mealEditorDay?.let { epochDay ->

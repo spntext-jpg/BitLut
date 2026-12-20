@@ -71,6 +71,8 @@ import kotlin.math.roundToInt
 private enum class PremiumPage {
     Foods,
     Meals,
+    StreetFood,
+    Everyday,
     Favorites,
     Recent,
     Recipes,
@@ -96,6 +98,8 @@ private fun pageTitle(page: PremiumPage, ru: Boolean): String =
     when (page) {
         PremiumPage.Foods -> if (ru) "Продукты" else "Foods"
         PremiumPage.Meals -> if (ru) "Блюда" else "Meals"
+        PremiumPage.StreetFood -> if (ru) "Стритфуд" else "Street food"
+        PremiumPage.Everyday -> if (ru) "Домашняя еда" else "Everyday food"
         PremiumPage.Favorites -> if (ru) "Избранное" else "Favorites"
         PremiumPage.Recent -> if (ru) "Недавние" else "Recent"
         PremiumPage.Recipes -> if (ru) "Мои рецепты" else "My recipes"
@@ -120,6 +124,9 @@ internal fun PremiumNutritionLauncher(
     val haptic = premiumHaptic()
 
     var open by rememberSaveable { mutableStateOf(false) }
+    var initialPageNameV61 by rememberSaveable {
+        mutableStateOf(PremiumPage.Foods.name)
+    }
 
     Surface(
         modifier = modifier
@@ -139,6 +146,7 @@ internal fun PremiumNutritionLauncher(
                 .fillMaxWidth()
                 .clickable {
                     haptic()
+                    initialPageNameV61 = PremiumPage.Foods.name
                     open = true
                 }
                 .padding(18.dp),
@@ -152,9 +160,9 @@ internal fun PremiumNutritionLauncher(
 
             Text(
                 text = if (ru) {
-                    "Продукты, блюда, рецепты, штрихкоды и отчёты"
+                    "Продукты, домашняя еда, стритфуд, рецепты и отчёты"
                 } else {
-                    "Foods, meals, recipes, barcodes and reports"
+                    "Foods, everyday meals, street food, recipes and reports"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -165,11 +173,41 @@ internal fun PremiumNutritionLauncher(
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
             )
+
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "quick_street_v61") {
+                    FilledTonalButton(
+                        onClick = {
+                            initialPageNameV61 = PremiumPage.StreetFood.name
+                            haptic()
+                            open = true
+                        },
+                    ) {
+                        Text(if (ru) "Стритфуд" else "Street food")
+                    }
+                }
+
+                item(key = "quick_home_v61") {
+                    OutlinedButton(
+                        onClick = {
+                            initialPageNameV61 = PremiumPage.Everyday.name
+                            haptic()
+                            open = true
+                        },
+                    ) {
+                        Text(if (ru) "Домашняя еда" else "Everyday food")
+                    }
+                }
+            }
         }
     }
 
     if (open) {
         PremiumNutritionCenter(
+            initialPageNameV61 = initialPageNameV61,
             onDismiss = { open = false },
         )
     }
@@ -177,6 +215,7 @@ internal fun PremiumNutritionLauncher(
 
 @Composable
 private fun PremiumNutritionCenter(
+    initialPageNameV61: String,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -204,8 +243,8 @@ private fun PremiumNutritionCenter(
     var failure by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
-    var pageName by rememberSaveable {
-        mutableStateOf(PremiumPage.Foods.name)
+    var pageName by rememberSaveable(initialPageNameV61) {
+        mutableStateOf(initialPageNameV61)
     }
 
     val page = PremiumPage.entries.firstOrNull {
@@ -328,6 +367,8 @@ private fun PremiumNutritionCenter(
         val base = when (page) {
             PremiumPage.Foods -> foods.filter { it.category == "food" }
             PremiumPage.Meals -> foods.filter { it.category != "food" }
+            PremiumPage.StreetFood -> foods.filter { it.category == "street" }
+            PremiumPage.Everyday -> foods.filter { it.category == "everyday" }
             PremiumPage.Favorites -> all.filter { it.id in favorites }
             PremiumPage.Recent -> recent.mapNotNull { byId[it] }
             PremiumPage.Recipes -> recipes
@@ -336,12 +377,23 @@ private fun PremiumNutritionCenter(
 
         val key = PremiumNutritionEngine.searchKey(query)
 
+        val searchable = if (
+            key.isNotBlank() &&
+            page == PremiumPage.Foods &&
+            !buildingRecipe
+        ) {
+            foods
+        } else {
+            base
+        }
+
         if (key.isBlank()) {
             base
         } else {
-            base.filter {
+            searchable.filter {
                 PremiumNutritionEngine.searchKey(it.name).contains(key) ||
                     PremiumNutritionEngine.searchKey(it.originalName).contains(key) ||
+                    PremiumNutritionEngine.searchKey(it.searchAliases).contains(key) ||
                     it.id.contains(key, ignoreCase = true)
             }
         }
@@ -571,6 +623,19 @@ private fun PremiumNutritionCenter(
                                         )
                                     }
 
+
+                                    if (selected.estimatedYield) {
+                                        Text(
+                                            text = if (ru) {
+                                                "Пример рецепта. Масса указана по ингредиентам, а не по измеренному выходу готового блюда. Калорийность порции зависит от рецептуры и количества масла."
+                                            } else {
+                                                "Example recipe. Weight is based on ingredients, not measured cooked yield. Actual calories depend on preparation and added oil."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+
                                     if (selected.ingredients.isNotEmpty()) {
                                         Text(
                                             if (ru) {
@@ -733,6 +798,24 @@ private fun PremiumNutritionCenter(
                                 }
                             }
                         } else {
+
+                            if (
+                                page == PremiumPage.StreetFood ||
+                                page == PremiumPage.Everyday
+                            ) {
+                                item(key = "v61_recipe_info") {
+                                    Text(
+                                        text = if (ru) {
+                                            "Расчётные порции на основе USDA. Выберите блюдо, чтобы посмотреть состав и изменить массу."
+                                        } else {
+                                            "USDA-based estimated portions. Select a meal to inspect its ingredients and adjust the weight."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
                             item(key = "v6_navigation") {
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
