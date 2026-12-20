@@ -67,3 +67,15 @@ The shared rendering policy lives in `BitLutNeoGlass.kt`.
 - Verify 320 dp, split screen, EN/RU, dark mode, TalkBack and 200% text.
 
 Visual effects do not change the Health Connect or nutrition data models.
+
+## Liquid Glass V5
+
+The visual system uses restrained reflected light, a separately composited
+floating bottom navigation capsule and clipped scrolling viewports.
+
+Keep adaptive touch targets and existing Android Back behavior. Apply
+translucency to surfaces rather than entire UI subtrees. Never blur text,
+capture screen pixels or run permanent decorative animation loops.
+
+Workout guidance is an offline, localized educational component.
+See `docs/LIQUID_GLASS_V5.md` for device acceptance.

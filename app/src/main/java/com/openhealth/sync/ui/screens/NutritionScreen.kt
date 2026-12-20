@@ -300,7 +300,7 @@ internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null)
     val undo = stringResource(R.string.nutrition_undo)
     Scaffold(containerColor = palette.systemBackground, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(
-            modifier = Modifier.bitLutPageArrival().fillMaxSize().padding(padding),
+            modifier = Modifier.bitLutViewport().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize().padding(padding),
             contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { MinimalHeader(palette, stringResource(R.string.tab_nutrition)) }

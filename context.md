@@ -47,3 +47,14 @@ backups and patch scripts must remain outside release artifacts.
 
 A successful JVM test run does not establish external reader acceptance,
 release signing, store eligibility or successful production distribution.
+
+## Liquid Glass V5
+
+The current presentation layer adds floating navigation, viewport clipping,
+a shared glass backdrop and a localized workout guidance catalogue.
+
+The catalogue has eight categories and 24 general tips. It does not infer
+medical conditions or generate Health Connect measurements.
+
+Physical-device scrolling, refresh containment and accessibility remain
+explicit release validation gates.

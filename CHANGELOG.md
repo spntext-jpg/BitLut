@@ -1,5 +1,14 @@
 # Changelog
 
+## Liquid Glass V5
+
+- Introduce adaptive floating navigation with a translucent background.
+- Add cached reflected-light layers and restrained glass highlights.
+- Clip recognized refresh and scroll viewports.
+- Add an offline workout guide with 24 localized practical tips.
+- Add regression tests for guidance category and tip selection.
+- Preserve existing health synchronization and nutrition storage.
+
 ## Unreleased — Production V4 · NeoGlass
 
 ### Interface

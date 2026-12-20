@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+// BITLUT_LIQUID_GLASS_V5
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,9 +39,9 @@ private object NeoGlassTokens {
     val heroShape = RoundedCornerShape(26.dp)
     val navigationShape = RoundedCornerShape(24.dp)
 
-    const val HOVER_IN_MS = 170
-    const val HOVER_OUT_MS = 220
-    const val PAGE_ARRIVAL_MS = 230
+    const val HOVER_IN_MS = 155
+    const val HOVER_OUT_MS = 205
+    const val PAGE_ARRIVAL_MS = 245
 }
 
 /**
@@ -106,16 +108,17 @@ internal fun Modifier.bitLutNeoGlass(
             )
 
             val topAlpha = when {
-                dark && hero -> 0.065f
-                dark -> 0.045f
-                hero -> 0.090f
-                else -> 0.065f
+                dark && hero -> 0.070f
+                dark -> 0.046f
+                hero -> 0.085f
+                else -> 0.050f
             }
 
             val wash = Brush.linearGradient(
                 colors = listOf(
                     Color.White.copy(alpha = topAlpha),
-                    accent.copy(alpha = if (hero) 0.028f else 0.012f),
+                    Color.White.copy(alpha = topAlpha * 0.14f),
+                    accent.copy(alpha = if (hero) 0.024f else 0.010f),
                     Color.Transparent,
                 ),
             )
@@ -161,7 +164,7 @@ internal fun Modifier.bitLutNeoGlass(
                         drawOutline(
                             outline = outline,
                             brush = hoverRim,
-                            alpha = progress,
+                            alpha = progress * 0.82f,
                             style = activeEdge,
                         )
                     }
@@ -192,9 +195,11 @@ internal fun Modifier.bitLutPageArrival(): Modifier = composed {
         label = "BitLut page arrival",
     )
 
-    this.graphicsLayer {
-        val fraction = progress.value.coerceIn(0f, 1f)
-        alpha = 0.94f + 0.06f * fraction
-        translationY = 6.dp.toPx() * (1f - fraction)
-    }
+    this
+        .bitLutViewport()
+        .graphicsLayer {
+            val fraction = progress.value.coerceIn(0f, 1f)
+            alpha = 0.965f + 0.035f * fraction
+            translationY = 4.dp.toPx() * (1f - fraction)
+        }
 }

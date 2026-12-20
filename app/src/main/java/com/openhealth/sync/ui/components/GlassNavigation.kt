@@ -99,7 +99,7 @@ internal fun AugustBottomNav(
     }
 
     Box(
-        modifier = Modifier.bitLutNeoGlass(navigation = true)
+        modifier = Modifier.bitLutFloatingNavigation()
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = NAV_BAR_OUTER_HORIZONTAL_MARGIN, vertical = NAV_BAR_OUTER_VERTICAL_MARGIN),

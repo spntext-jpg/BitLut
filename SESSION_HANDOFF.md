@@ -53,3 +53,12 @@ AAR metadata and Kotlin compilation passed on the final JDK 17 / API 37.0 lane, 
 - Release assembly and lint remain CI responsibilities.
 - Production device validation is recorded in
   `docs/PRODUCTION_CHECKLIST.md`.
+
+## Liquid Glass V5
+
+- Adaptive floating bottom navigation with translucent material.
+- Clipping boundaries for recognized scrolling and refresh containers.
+- Shared finite motion and screen-light effects.
+- Workout guidance: eight categories, 24 localized tips and six JVM tests.
+- No Health Connect schema, Huawei scope or nutrition storage migration.
+- Device acceptance checklist: `docs/LIQUID_GLASS_V5.md`.

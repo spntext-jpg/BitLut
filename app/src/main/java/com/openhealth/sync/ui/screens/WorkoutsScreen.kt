@@ -78,12 +78,14 @@ internal fun WorkoutsScreen(palette: BitPalette) {
     var expandedIndex by rememberSaveable { mutableStateOf(-1) }
 
     Column(
-        modifier = Modifier
+        modifier = Modifier.bitLutViewport()
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        WorkoutGuidanceCard()
+
         MinimalHeader(palette = palette, title = stringResource(R.string.tab_workouts))
         Text(
             text = stringResource(R.string.workouts_intro),

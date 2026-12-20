@@ -1,5 +1,7 @@
 package com.openhealth.sync.ui
 
+import com.openhealth.sync.bitLutViewport
+
 // BITLUT_HEALTH_RECOVERY_V3
 
 import androidx.activity.compose.BackHandler
@@ -130,7 +132,7 @@ fun ImportScreen(
 @Composable
 private fun IdleContent(onPickFile: () -> Unit) {
     Column(
-        modifier = Modifier
+        modifier = Modifier.bitLutViewport()
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
@@ -268,7 +270,7 @@ private fun PreviewContent(
     onCancel: () -> Unit
 ) {
     Column(
-        modifier = Modifier
+        modifier = Modifier.bitLutViewport()
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
@@ -334,7 +336,7 @@ private fun DataSummaryCard(icon: @Composable () -> Unit, label: String, count: 
 @Composable
 private fun SuccessContent(state: ImportState.Success, onDone: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.bitLutViewport().fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -393,7 +395,7 @@ private fun resolveErrorMessage(raw: String): String {
 @Composable
 private fun ErrorContent(message: String, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.bitLutViewport().fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

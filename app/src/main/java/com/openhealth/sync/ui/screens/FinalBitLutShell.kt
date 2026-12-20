@@ -530,7 +530,7 @@ private fun SummaryScreen(
     SpringRefreshLayout(isSyncing, onSyncNow) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.bitLutPageArrival().fillMaxSize(),
+            modifier = Modifier.bitLutViewport().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -829,6 +829,7 @@ private fun CardLayoutEditorScreen(palette: BitPalette, onBack: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         LazyColumn(
+            modifier = Modifier.bitLutViewport(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp)
         ) {
@@ -1638,7 +1639,7 @@ private fun SettingsScreen(
     // decorative controls without downstream behavior.
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier
+        modifier = Modifier.bitLutViewport()
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 14.dp),
