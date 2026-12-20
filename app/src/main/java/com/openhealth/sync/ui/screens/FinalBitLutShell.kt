@@ -1,8 +1,8 @@
 package com.openhealth.sync
 
+import com.openhealth.sync.premium.rememberGlassListEdge108
 
 
-import com.openhealth.sync.premium.dashboardViewportV61
 // BITLUT_HEALTH_RECOVERY_V3
 
 import androidx.activity.compose.BackHandler
@@ -502,6 +502,9 @@ private fun SummaryScreen(
     onOpenNutrition: (Long) -> Unit,
     isSyncing: Boolean = false
 ) {
+    // BITLUT_GLASS_LIST_EDGE_108
+    val glassListEdge108 = rememberGlassListEdge108()
+
     val context = LocalContext.current
     val orderedCards = remember(cardLayoutVersion) {
         com.openhealth.sync.config.DashboardCardLayoutPrefs(context).orderedVisibleCards()
@@ -532,8 +535,8 @@ private fun SummaryScreen(
     SpringRefreshLayout(isSyncing, onSyncNow) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.dashboardViewportV61().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            modifier = (Modifier.bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize()).then(glassListEdge108.modifier),
+            contentPadding = glassListEdge108.padding(PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "header") {

@@ -171,6 +171,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // BITLUT_SYSTEM_NAVIGATION_108
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (android.os.Build.VERSION.SDK_INT < 35) {
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
+
+
         // Sprint (2026-09-11): targetSdk 36 keeps edge-to-edge enforced on
         // real Android 15+ devices with or without this call (that's the
         // whole point of the platform enforcement) -- what enableEdgeToEdge()

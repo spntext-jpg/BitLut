@@ -1,5 +1,9 @@
 package com.openhealth.sync
 
+import com.openhealth.sync.premium.StreetFoodLauncher108
+
+import com.openhealth.sync.premium.rememberGlassListEdge108
+
 
 import com.openhealth.sync.premium.PremiumNutritionLauncher
 // BITLUT_HEALTH_RECOVERY_V3
@@ -273,6 +277,9 @@ internal fun NutritionSummaryCard(
 
 @Composable
 internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null) {
+    // BITLUT_GLASS_LIST_EDGE_108
+    val glassListEdge108 = rememberGlassListEdge108()
+
     val context = LocalContext.current
     val journal = remember(context.applicationContext) { NutritionJournalPrefs(context) }
     val state = rememberJournalState(journal)
@@ -302,9 +309,15 @@ internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null)
     val undo = stringResource(R.string.nutrition_undo)
     Scaffold(containerColor = palette.systemBackground, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(
-            modifier = Modifier.bitLutViewport().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = (Modifier.bitLutViewport().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize().padding(padding)).then(glassListEdge108.modifier),
+            contentPadding = glassListEdge108.padding(PaddingValues(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // BITLUT_STREET_LAUNCHER_108
+            item(key = "bitlut_street_food_catalog_108") {
+                // BITLUT_NUTRITION_DATE_RECOVERY_110
+                StreetFoodLauncher108(epochDay = day.toEpochDay())
+            }
+
             item(key = "bitlut_premium_nutrition_v6") {
                 PremiumNutritionLauncher()
             }

@@ -441,4 +441,41 @@
     <string name="liquid_guidance_mobility_dynamic_body">Use gentle versions of the movements you plan to do. For example, try easy walking before a run or unloaded repetitions before strength work.</string>
     <string name="liquid_guidance_mobility_balance_title">Build balance safely</string>
     <string name="liquid_guidance_mobility_balance_body">Practice balance near stable support and on a clear surface. Choose exercises that suit your current mobility and confidence.</string>
+
+    <!-- Compact Liquid Glass V7 -->
+    <string name="glass108_today">Today</string>
+    <string name="glass108_workouts">Workouts</string>
+    <string name="glass108_nutrition">Nutrition</string>
+    <string name="glass108_settings">Settings</string>
+    <string name="street108_title">Street food</string>
+    <string name="street108_search">Search dishes and ingredients</string>
+    <string name="street108_shawarma">Shawarma</string>
+    <string name="street108_burgers">Burgers</string>
+    <string name="street108_bk">Burger King</string>
+    <string name="street108_everything">All</string>
+    <string name="street108_open">Find a dish</string>
+    <string name="street108_close">Close</string>
+    <string name="street108_back">Back</string>
+    <string name="street108_loading">Loading catalog…</string>
+    <string name="street108_empty">No matching dishes</string>
+    <string name="street108_failed">Could not load the food catalog</string>
+    <string name="street108_recipe_note">Estimated from USDA ingredient values. Actual preparation and serving sizes vary.</string>
+    <string name="street108_brand_note">USDA SR Legacy · USA · per 100 g. Historical values may differ from the current local menu.</string>
+    <string name="street108_per100">Per 100 g</string>
+    <string name="street108_recipe">Estimated recipe</string>
+    <string name="street108_grams">Weight, g</string>
+    <string name="street108_add">Add to journal</string>
+    <string name="street108_saved">Added to journal</string>
+    <string name="street108_save_error">Could not confirm saving. Check the journal before trying again.</string>
+    <string name="street108_amount_error">Enter a valid weight within the journal limits.</string>
+    <string name="street108_breakfast">Breakfast</string>
+    <string name="street108_lunch">Lunch</string>
+    <string name="street108_dinner">Dinner</string>
+    <string name="street108_snack">Snack</string>
+    <string name="street108_protein">Protein</string>
+    <string name="street108_fat">Fat</string>
+    <string name="street108_carbs">Carbs</string>
+    <string name="street108_kcal">kcal</string>
+    <string name="street108_g">g</string>
+    <string name="street108_catalog_subtitle">Shawarma, burgers, wraps, sandwiches and more</string>
 </resources>

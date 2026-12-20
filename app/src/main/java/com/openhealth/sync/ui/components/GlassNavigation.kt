@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+import com.openhealth.sync.premium.CompactGlassNavigation108
+
 // BITLUT_HEALTH_RECOVERY_V3
 import androidx.compose.material3.MaterialTheme
 
@@ -83,63 +85,64 @@ internal fun AugustBottomNav(
     onSelected: (MainTab) -> Unit,
     onSecretLogViewerTriggered: () -> Unit = {}
 ) {
-    var secretTapCount by remember { mutableIntStateOf(0) }
-    var lastSecretTapAtMs by remember { mutableLongStateOf(0L) }
-    val shellShape = remember { RoundedCornerShape(32.dp) }
-
-    fun onSettingsTabTapped() {
-        val now = System.currentTimeMillis()
-        secretTapCount = if (now - lastSecretTapAtMs <= SECRET_TAP_WINDOW_MS) secretTapCount + 1 else 1
-        lastSecretTapAtMs = now
-        if (secretTapCount >= SECRET_TAP_COUNT) {
-            secretTapCount = 0
-            onSecretLogViewerTriggered()
-        }
-    }
-
-    Box(
-        modifier = Modifier.bitLutFloatingNavigation()
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = NAV_BAR_OUTER_HORIZONTAL_MARGIN, vertical = NAV_BAR_OUTER_VERTICAL_MARGIN),
-        contentAlignment = Alignment.Center
+    // BITLUT_COMPACT_GLASS_108_NAVIGATION
+    // BITLUT_GLASS_RECOVERY_109_PRESERVE_ACTIONS
+    CompactGlassNavigation108(
+        modifier = androidx.compose.ui.Modifier,
+        includeSystemInset = true,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .clip(shellShape)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        var secretTapCount by remember { mutableIntStateOf(0) }
+        var lastSecretTapAtMs by remember { mutableLongStateOf(0L) }
+        val shellShape = remember { RoundedCornerShape(32.dp) }
+
+        fun onSettingsTabTapped() {
+            val now = System.currentTimeMillis()
+            secretTapCount = if (now - lastSecretTapAtMs <= SECRET_TAP_WINDOW_MS) secretTapCount + 1 else 1
+            lastSecretTapAtMs = now
+            if (secretTapCount >= SECRET_TAP_COUNT) {
+                secretTapCount = 0
+                onSecretLogViewerTriggered()
+            }
+        }
+
+        Box(
+            modifier = Modifier,
+            contentAlignment = Alignment.Center
         ) {
-            AugustDestination(
-                modifier = Modifier.weight(1f),
-                tab = MainTab.Today,
-                selected = selected == MainTab.Today,
-                onClick = { onSelected(MainTab.Today) }
-            )
-            AugustDestination(
-                modifier = Modifier.weight(1f),
-                tab = MainTab.Workouts,
-                selected = selected == MainTab.Workouts,
-                onClick = { onSelected(MainTab.Workouts) }
-            )
-            AugustDestination(
-                modifier = Modifier.weight(1f),
-                tab = MainTab.Nutrition,
-                selected = selected == MainTab.Nutrition,
-                onClick = { onSelected(MainTab.Nutrition) }
-            )
-            AugustDestination(
-                modifier = Modifier.weight(1f),
-                tab = MainTab.Settings,
-                selected = selected == MainTab.Settings,
-                onClick = {
-                    onSettingsTabTapped()
-                    onSelected(MainTab.Settings)
-                }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AugustDestination(
+                    modifier = Modifier.weight(1f),
+                    tab = MainTab.Today,
+                    selected = selected == MainTab.Today,
+                    onClick = { onSelected(MainTab.Today) }
+                )
+                AugustDestination(
+                    modifier = Modifier.weight(1f),
+                    tab = MainTab.Workouts,
+                    selected = selected == MainTab.Workouts,
+                    onClick = { onSelected(MainTab.Workouts) }
+                )
+                AugustDestination(
+                    modifier = Modifier.weight(1f),
+                    tab = MainTab.Nutrition,
+                    selected = selected == MainTab.Nutrition,
+                    onClick = { onSelected(MainTab.Nutrition) }
+                )
+                AugustDestination(
+                    modifier = Modifier.weight(1f),
+                    tab = MainTab.Settings,
+                    selected = selected == MainTab.Settings,
+                    onClick = {
+                        onSettingsTabTapped()
+                        onSelected(MainTab.Settings)
+                    }
+                )
+            }
         }
     }
 }

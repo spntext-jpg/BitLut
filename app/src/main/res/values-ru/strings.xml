@@ -441,4 +441,41 @@
     <string name="liquid_guidance_mobility_dynamic_body">Начните с облегчённых вариантов предстоящих движений. Например, с ходьбы перед бегом или повторений без отягощения перед силовой работой.</string>
     <string name="liquid_guidance_mobility_balance_title">Развивайте равновесие безопасно</string>
     <string name="liquid_guidance_mobility_balance_body">Тренируйте равновесие рядом с устойчивой опорой на свободной поверхности. Выбирайте упражнения в соответствии с вашей подвижностью и уверенностью.</string>
+
+    <!-- Compact Liquid Glass V7 -->
+    <string name="glass108_today">Сегодня</string>
+    <string name="glass108_workouts">Тренировки</string>
+    <string name="glass108_nutrition">Питание</string>
+    <string name="glass108_settings">Настройки</string>
+    <string name="street108_title">Уличная еда</string>
+    <string name="street108_search">Найти блюдо или ингредиент</string>
+    <string name="street108_shawarma">Шаурма</string>
+    <string name="street108_burgers">Бургеры</string>
+    <string name="street108_bk">Бургер Кинг</string>
+    <string name="street108_everything">Все</string>
+    <string name="street108_open">Найти блюдо</string>
+    <string name="street108_close">Закрыть</string>
+    <string name="street108_back">Назад</string>
+    <string name="street108_loading">Загрузка каталога…</string>
+    <string name="street108_empty">Подходящие блюда не найдены</string>
+    <string name="street108_failed">Не удалось загрузить каталог блюд</string>
+    <string name="street108_recipe_note">Расчёт по ингредиентам USDA. Фактический состав и масса порции могут отличаться.</string>
+    <string name="street108_brand_note">USDA SR Legacy · США · на 100 г. Исторические значения могут отличаться от актуального местного меню.</string>
+    <string name="street108_per100">На 100 г</string>
+    <string name="street108_recipe">Расчётный рецепт</string>
+    <string name="street108_grams">Масса, г</string>
+    <string name="street108_add">Добавить в дневник</string>
+    <string name="street108_saved">Добавлено в дневник</string>
+    <string name="street108_save_error">Не удалось подтвердить сохранение. Проверьте дневник перед повторной попыткой.</string>
+    <string name="street108_amount_error">Укажите корректную массу в пределах ограничений дневника.</string>
+    <string name="street108_breakfast">Завтрак</string>
+    <string name="street108_lunch">Обед</string>
+    <string name="street108_dinner">Ужин</string>
+    <string name="street108_snack">Перекус</string>
+    <string name="street108_protein">Белки</string>
+    <string name="street108_fat">Жиры</string>
+    <string name="street108_carbs">Углеводы</string>
+    <string name="street108_kcal">ккал</string>
+    <string name="street108_g">г</string>
+    <string name="street108_catalog_subtitle">Шаурма, бургеры, роллы, сэндвичи и многое другое</string>
 </resources>
