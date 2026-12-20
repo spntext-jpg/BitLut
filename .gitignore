@@ -56,3 +56,6 @@ __pycache__/
 /bitlut-production-*.log
 /patch103.py
 /patch104.py
+
+# BitLut local maintenance scripts and backups
+/patch105.py

@@ -1,5 +1,9 @@
 package com.openhealth.sync
 
+
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,7 +30,13 @@ internal fun SpringRefreshLayout(refreshing: Boolean, onRefresh: () -> Unit, con
     val displacement = 64.dp * (if (refreshing) maxOf(1f, fraction) else fraction)
     val accent = MaterialTheme.colorScheme.primary
     val label = stringResource(if (refreshing) R.string.sync_status_updating else R.string.dashboard_pull_refresh)
-    PullToRefreshBox(
+    // BITLUT_REFRESH_VIEWPORT_V6
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds(),
+    ) {
+        PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = onRefresh, state = state,
         modifier = Modifier.fillMaxSize().clipToBounds(),
         indicator = {
@@ -54,5 +64,6 @@ internal fun SpringRefreshLayout(refreshing: Boolean, onRefresh: () -> Unit, con
         }
     ) {
         Box(Modifier.fillMaxSize().offset(y = displacement)) { content() }
+    }
     }
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Premium Experience V6 — Unreleased
+
+- Expanded USDA-based nutrition catalog and ingredient-based meal presets.
+- Added local favorites, recent foods, custom recipes and entry copying.
+- Added barcode scanning with manual fallback and local associations.
+- Added interactive nutrition reports and adaptive visual effects.
+- Added fixed refresh viewport containment.
+- Added nutrition engine regression tests.
+- Preserved existing health data source identity and journal storage.
+
 ## Liquid Glass V5
 
 - Introduce adaptive floating navigation with a translucent background.

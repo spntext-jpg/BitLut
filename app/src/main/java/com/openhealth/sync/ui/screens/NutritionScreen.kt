@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+
+import com.openhealth.sync.premium.PremiumNutritionLauncher
 // BITLUT_HEALTH_RECOVERY_V3
 
 import com.openhealth.sync.ui.DashboardMealSaveState
@@ -303,6 +305,10 @@ internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null)
             modifier = Modifier.bitLutViewport().bitLutLiquidBackdrop().bitLutPageArrival().fillMaxSize().padding(padding),
             contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "bitlut_premium_nutrition_v6") {
+                PremiumNutritionLauncher()
+            }
+
             item { MinimalHeader(palette, stringResource(R.string.tab_nutrition)) }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
