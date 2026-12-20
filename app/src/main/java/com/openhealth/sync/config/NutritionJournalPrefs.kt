@@ -1,5 +1,10 @@
 package com.openhealth.sync.config
 
+// BITLUT_HEALTH_RECOVERY_V3
+
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
@@ -60,33 +65,75 @@ class NutritionJournalPrefs(context: Context) {
 
     fun loadAll(): List<FoodEntry> = decode(prefs.getString(KEY_ENTRIES, null) ?: "[]")
 
-    fun state(): Flow<NutritionJournalState> = callbackFlow {
+    fun state(): Flow<NutritionJournalState> = callbackFlow<Unit> {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(Unit) }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         trySend(Unit)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.map {
+    }.conflate().map {
         try {
             NutritionJournalState(loadAll(), prefs.getInt("goal_kcal", 0))
         } catch (_: Exception) {
             // Fail closed: a damaged journal is never replaced with an empty one.
             NutritionJournalState(storageError = true)
         }
-    }.flowOn(Dispatchers.IO)
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun setGoal(goal: Int) {
         require(goal in 0..MAX_KCAL)
         check(prefs.edit().putInt("goal_kcal", goal).commit()) { "Nutrition goal could not be saved" }
     }
 
-    fun upsert(entry: FoodEntry) = synchronized(lock) {
+    fun upsert(entry: FoodEntry): Unit = synchronized(lock) {
         validate(entry)
         val current = loadAll()
         val id = if (entry.id > 0) entry.id else maxOf(System.currentTimeMillis(), (current.maxOfOrNull { it.id } ?: 0) + 1)
         val saved = entry.copy(id = id, name = entry.name.trim().take(MAX_NAME_LENGTH))
         val updated = current.filterNot { it.id == id } + saved
-        check(prefs.edit().putString(KEY_ENTRIES, encode(updated)).commit()) { "Nutrition entry could not be saved" }
+        val encoded = encode(updated)
+        val checked = decode(encoded)
+        check(checked.size == updated.size && checked.lastOrNull() == saved) {
+            "Nutrition serialization verification failed"
+        }
+
+        val previous = prefs.getString(KEY_ENTRIES, null)
+        if (!prefs.edit().putString(KEY_ENTRIES, encoded).commit()) {
+            val rollback = prefs.edit()
+            if (previous == null) rollback.remove(KEY_ENTRIES)
+            else rollback.putString(KEY_ENTRIES, previous)
+            rollback.commit()
+            throw java.io.IOException("Nutrition entry could not be saved")
+        }
+
+        check(prefs.getString(KEY_ENTRIES, null) == encoded) {
+            "Nutrition journal read-back failed"
+        }
+        Unit
     }
+
+    fun saveDashboardEntry(entry: FoodEntry, requestId: Long): FoodEntry =
+        synchronized(lock) {
+            require(requestId > 0L)
+            require(entry.id == 0L || entry.id == requestId)
+
+            val normalized = entry.copy(
+                id = requestId,
+                name = entry.name.trim().take(MAX_NAME_LENGTH)
+            )
+
+            validate(normalized)
+
+            val previous = loadAll().firstOrNull { it.id == requestId }
+            if (previous != null) {
+                check(previous == normalized) { "Nutrition entry ID collision" }
+                return@synchronized previous
+            }
+
+            upsert(normalized)
+            val persisted = loadAll().single { it.id == requestId }
+            check(persisted == normalized) { "Nutrition journal verification failed" }
+            persisted
+        }
 
     fun remove(id: Long) = synchronized(lock) {
         val updated = loadAll().filterNot { it.id == id }
@@ -129,8 +176,9 @@ class NutritionJournalPrefs(context: Context) {
                     id = item.getLong("id"), epochDay = item.getLong("day"),
                     meal = MealType.fromKey(item.optString("meal")), name = item.optString("name"), kcal = item.getDouble("kcal"),
                     grams = optional("grams"), protein = optional("protein"), fat = optional("fat"), carbs = optional("carbs"),
-                    foodId = item.optString("foodId").takeIf { it.isNotBlank() },
-                    ingredients = if (!item.has("ingredients")) emptyList() else item.getJSONArray("ingredients").let { ingredients ->
+                    foodId = if (item.isNull("foodId")) null else
+                        item.optString("foodId").takeIf { it.isNotBlank() && it != "null" },
+                    ingredients = if (!item.has("ingredients") || item.isNull("ingredients")) emptyList() else item.getJSONArray("ingredients").let { ingredients ->
                         (0 until ingredients.length()).map { MealIngredient.decode(ingredients.getJSONObject(it)) }
                     }
                 ).also(::validate)

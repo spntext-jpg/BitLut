@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -73,7 +75,55 @@ internal fun HealthConnectDiagnosticCard(palette: BitPalette) {
             if (!diagnostic.available) Text(stringResource(R.string.toast_hc_not_installed), color = palette.secondaryText)
             else {
                 Text(stringResource(R.string.export_check_origin, diagnostic.origin), color = palette.text)
-                diagnostic.probes.forEach { probe ->
+                if (diagnostic.selectedSource == "GOOGLE_FIT") {
+                        Text(
+                            stringResource(R.string.bitlut_source_read_only),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    if (diagnostic.missingWritePermissions.isNotEmpty()) {
+                        Text(
+                            stringResource(
+                                R.string.bitlut_missing_writes,
+                                diagnostic.missingWritePermissions.joinToString()
+                            ),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    val exerciseProbe = diagnostic.probes.firstOrNull {
+                        it.type == "ExerciseSession"
+                    }
+
+                    if (exerciseProbe?.status == ExportProbeStatus.READ &&
+                        exerciseProbe.count > 0 &&
+                        exerciseProbe.originMatches == exerciseProbe.count
+                    ) {
+                        Text(
+                            stringResource(R.string.bitlut_local_workouts_present),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.heroAccent,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    if (exerciseProbe?.status == ExportProbeStatus.READ &&
+                        exerciseProbe.count == 0
+                    ) {
+                        Text(
+                            stringResource(R.string.bitlut_local_workouts_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.secondaryText,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    diagnostic.probes.forEach { probe ->
                     val title = stringResource(when (probe.type) {
                         "ExerciseSession" -> R.string.export_type_exercise
                         "Steps" -> R.string.export_type_steps
@@ -91,6 +141,15 @@ internal fun HealthConnectDiagnosticCard(palette: BitPalette) {
                     Text(title, style = MaterialTheme.typography.titleSmall, color = palette.text)
                     Text(summary, color = palette.secondaryText)
                     if (probe.status == ExportProbeStatus.READ && probe.count > 0) {
+                            Text(
+                                stringResource(
+                                    R.string.bitlut_recording_methods,
+                                    probe.autoRecorded,
+                                    probe.activelyRecorded
+                                ),
+                                color = palette.secondaryText,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         Text(stringResource(R.string.export_probe_metadata, probe.originMatches, probe.stableIds, probe.hasDevice), color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
                     }
                 }

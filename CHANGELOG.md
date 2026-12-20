@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Production V4 · NeoGlass
+
+### Interface
+- Shared glass material, highlight rim and adaptive elevation.
+- Pointer hover and finite page arrival motion.
+- Steps and nutrition remain the first dashboard cards.
+- Improved native Back handling and configurable secondary cards.
+
+### Health data
+- Permission-aware writes and incomplete-read handling.
+- Improved Huawei archive parsing and stable record processing.
+- Export diagnostics for the actual Health Connect writer.
+- No simulated device certification or fabricated measurements.
+
+### Nutrition
+- Dashboard save lifecycle and journal persistence improvements.
+- 126 editable meal presets based on 200 reference foods.
+- English and Russian search and recipe support.
+
+### Maintenance
+- Shared visual rendering policy and duplicate-import cleanup.
+- Local patch artifacts excluded from release commits.
+- External reader acceptance requires signed-device verification.
+
 ## 2026-12-05 — Date-aware Today, composite meals, export diagnostics
 
 - Today now puts date navigation and direct meal logging before recent workouts and editable record cards. The reference-style palette mapping, card/control sizing and themed dock/rail preserve August colors and existing tabs. Selected-day activity comes from the bounded cached ledger; old historical workout metrics remain best-effort. Current records/trends stay explicitly current.

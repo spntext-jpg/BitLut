@@ -1,5 +1,14 @@
 package com.openhealth.sync
 
+// BITLUT_HEALTH_RECOVERY_V3
+
+import com.openhealth.sync.ui.DashboardMealSaveState
+import com.openhealth.sync.ui.DashboardMealSaveViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.ui.text.font.FontWeight
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -68,14 +77,52 @@ internal fun NutritionDashboardCard(palette: BitPalette, day: LocalDate, onAdd: 
     val totals = NutritionTotals.of(entries)
     val numbers = remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 } }
     Column(Modifier.fillMaxWidth()) {
-    Text(stringResource(R.string.tab_nutrition), style = MaterialTheme.typography.titleLarge, color = palette.text)
-    Spacer(Modifier.height(8.dp))
     SoftCard(palette) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Restaurant,
+                    contentDescription = null,
+                    tint = if (palette.dark) androidx.compose.ui.graphics.Color(0xFF69DBA4)
+                           else androidx.compose.ui.graphics.Color(0xFF08764E),
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.bitlut_food_journal),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.text
+                )
+                IconButton(enabled = !state.storageError, onClick = onAdd) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        stringResource(R.string.nutrition_add_meal),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         if (state.storageError) Text(stringResource(R.string.nutrition_storage_error), color = MaterialTheme.colorScheme.error)
         else {
             Text(stringResource(R.string.nutrition_total_label), color = palette.secondaryText, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.nutrition_energy_format, numbers.format(totals.kcal)), style = MaterialTheme.typography.headlineLarge, color = palette.text)
-            if (state.goalKcal > 0) {
+            if (totals.entries > 0 && totals.unknownMacros == 0) {
+                    Text(
+                        stringResource(
+                            R.string.nutrition_entry_macros,
+                            numbers.format(totals.protein),
+                            numbers.format(totals.fat),
+                            numbers.format(totals.carbs)
+                        ),
+                        color = palette.secondaryText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
+                }
+
+                if (state.goalKcal > 0) {
                 LinearProgressIndicator(progress = { (totals.kcal / state.goalKcal).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), color = MaterialTheme.colorScheme.primary, trackColor = palette.soft)
                 Text(stringResource(R.string.nutrition_goal_balance, numbers.format(state.goalKcal), numbers.format(state.goalKcal - totals.kcal)), color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
             }
@@ -83,7 +130,7 @@ internal fun NutritionDashboardCard(palette: BitPalette, day: LocalDate, onAdd: 
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = palette.stroke.copy(alpha = 0.5f))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(entry.name.ifBlank { stringResource(R.string.nutrition_unnamed_entry) }, color = palette.text, style = MaterialTheme.typography.titleSmall)
+                        Text(entry.name.ifBlank { stringResource(R.string.nutrition_unnamed_entry) }, color = palette.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         Text(mealLabel(entry.meal), color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(stringResource(R.string.nutrition_energy_format, numbers.format(entry.kcal)), color = palette.secondaryText)
@@ -98,32 +145,91 @@ internal fun NutritionDashboardCard(palette: BitPalette, day: LocalDate, onAdd: 
 }
 
 @Composable
-internal fun DashboardMealEditor(palette: BitPalette, epochDay: Long, onDismiss: () -> Unit) {
+internal fun DashboardMealEditor(
+    palette: BitPalette,
+    epochDay: Long,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
-    val journal = remember(context.applicationContext) { NutritionJournalPrefs(context) }
-    val state = rememberJournalState(journal)
-    val scope = rememberCoroutineScope()
-    var saving by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    val catalog by produceState<Result<List<CatalogFood>>?>(null, retry) {
-        value = withContext(Dispatchers.IO) { runCatching { FoodCatalog.load(context) } }
+    val appContext = context.applicationContext
+    val journal = remember(appContext) { NutritionJournalPrefs(appContext) }
+    val journalState = rememberJournalState(journal)
+    val saveModel: DashboardMealSaveViewModel = viewModel()
+    val saveState by saveModel.state.collectAsStateWithLifecycle()
+
+    val requestId = rememberSaveable(epochDay) {
+        (java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE)
+            .coerceAtLeast(1L)
     }
+
+    val saving = saveState is DashboardMealSaveState.Writing
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    var retry by remember { mutableIntStateOf(0) }
+
+    val catalog by produceState<Result<List<CatalogFood>>?>(null, retry) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { FoodCatalog.load(appContext) }
+        }
+    }
+
     val saveError = stringResource(R.string.nutrition_save_error)
-    if (state.storageError) {
-        AlertDialog(onDismissRequest = onDismiss, text = { Text(stringResource(R.string.nutrition_storage_error)) }, confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.nutrition_cancel)) } })
-    } else FoodEditor(palette, catalog?.getOrNull().orEmpty(), catalog == null, catalog?.isFailure == true,
-        onRetry = { retry++ }, initial = null, epochDay = epochDay, saving = saving,
-        onDismiss = { if (!saving) onDismiss() }, onSave = { entry ->
-            if (!saving) {
-                saving = true
-                scope.launch {
-                    try { withContext(Dispatchers.IO) { journal.upsert(entry) }; onDismiss() }
-                    catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                    catch (_: Exception) { android.widget.Toast.makeText(context, saveError, android.widget.Toast.LENGTH_LONG).show() }
-                    finally { saving = false }
+    val formattedDay = LocalDate.ofEpochDay(epochDay)
+        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(LocalConfiguration.current.locales[0]))
+    val savedText = stringResource(R.string.bitlut_meal_saved, formattedDay)
+
+    LaunchedEffect(saveState, requestId) {
+        when (val result = saveState) {
+            is DashboardMealSaveState.Saved -> {
+                if (result.requestId == requestId) {
+                    saveModel.consume(requestId)
+                    android.widget.Toast.makeText(
+                        appContext, savedText, android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                    latestDismiss()
+                } else {
+                    saveModel.consume(result.requestId)
                 }
             }
-        })
+            is DashboardMealSaveState.Failed -> {
+                saveModel.consume(result.requestId)
+                if (result.requestId == requestId) {
+                    android.widget.Toast.makeText(
+                        appContext, saveError, android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    if (journalState.storageError) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) latestDismiss() },
+            text = { Text(stringResource(R.string.nutrition_storage_error)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !saving,
+                    onClick = { latestDismiss() }
+                ) { Text(stringResource(R.string.nutrition_cancel)) }
+            }
+        )
+    } else {
+        FoodEditor(
+            palette = palette,
+            foods = catalog?.getOrNull().orEmpty(),
+            loading = catalog == null,
+            catalogError = catalog?.isFailure == true,
+            onRetry = { retry++ },
+            initial = null,
+            epochDay = epochDay,
+            saving = saving,
+            onDismiss = { if (!saving) latestDismiss() },
+            onSave = { entry ->
+                saveModel.save(entry, requestId, epochDay)
+            }
+        )
+    }
 }
 
 @Composable
@@ -177,6 +283,12 @@ internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null)
     var saving by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var goalOpen by rememberSaveable { mutableStateOf(false) }
+
+    androidx.activity.compose.BackHandler(
+        enabled = dayOffset != 0 && !editorOpen && !goalOpen
+    ) {
+        dayOffset = 0
+    }
     var catalogRetry by remember { mutableIntStateOf(0) }
     val catalog by produceState<Result<List<CatalogFood>>?>(null, catalogRetry) {
         value = withContext(Dispatchers.IO) { runCatching { FoodCatalog.load(context) } }
@@ -188,7 +300,7 @@ internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null)
     val undo = stringResource(R.string.nutrition_undo)
     Scaffold(containerColor = palette.systemBackground, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.bitLutPageArrival().fillMaxSize().padding(padding),
             contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { MinimalHeader(palette, stringResource(R.string.tab_nutrition)) }
@@ -262,7 +374,9 @@ internal fun NutritionScreen(palette: BitPalette, initialEpochDay: Long? = null)
             catch (_: Exception) { snackbar.showSnackbar(saveError) }
         }
     }
-    if (editorOpen && !state.storageError) FoodEditor(
+    if (editorOpen && !state.storageError &&
+        (editingId == null || state.entries.any { it.id == editingId })
+    ) FoodEditor(
         palette = palette, foods = catalog?.getOrNull().orEmpty(), loading = catalog == null,
         catalogError = catalog?.isFailure == true, onRetry = { catalogRetry++ },
         initial = state.entries.firstOrNull { it.id == editingId }, epochDay = day.toEpochDay(), saving = saving,
@@ -304,6 +418,7 @@ private fun FoodEditor(
     initial: FoodEntry?, epochDay: Long, saving: Boolean, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit
 ) {
     var presetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAllPresets by rememberSaveable { mutableStateOf(false) }
     var recipeMode by rememberSaveable { mutableStateOf(initial?.ingredients?.isNotEmpty() == true) }
     val locale = LocalConfiguration.current.locales[0]
     var selectedId by rememberSaveable { mutableStateOf(initial?.foodId) }
@@ -338,7 +453,27 @@ private fun FoodEditor(
         return
     }
     val results = remember(foods, query, locale) { FoodCatalog.search(foods, query, locale) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val editorDate = remember(epochDay, locale) {
+        LocalDate.ofEpochDay(epochDay).format(
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+        )
+    }
+    Dialog(
+        onDismissRequest = {
+            if (!saving) {
+                when {
+                    !custom && selectedId != null && initial == null -> selectedId = null
+                    !custom && query.isNotBlank() -> query = ""
+                    else -> onDismiss()
+                }
+            }
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = !saving,
+            dismissOnBackPress = !saving
+        )
+    ) {
         Surface(
             modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().fillMaxHeight(0.94f).imePadding(),
             color = palette.card, shape = MaterialTheme.shapes.extraLarge
@@ -348,6 +483,13 @@ private fun FoodEditor(
                     Text(stringResource(if (initial == null) R.string.nutrition_add_meal else R.string.nutrition_edit_food), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.nutrition_cancel)) }
                 }
+                Text(
+                    text = editorDate,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.secondaryText,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     item {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -386,12 +528,25 @@ private fun FoodEditor(
                             val matchingPresets = MealRecipeCatalog.search(query)
                             if (matchingPresets.isNotEmpty()) {
                                 item { Text(stringResource(R.string.nutrition_recipe_presets), style = MaterialTheme.typography.titleMedium) }
-                                items(if (query.isBlank()) matchingPresets.take(4) else matchingPresets, key = { "preset-${it.id}" }) { preset ->
+                                items(if (query.isBlank() && !showAllPresets) matchingPresets.take(6) else matchingPresets, key = { "preset-${it.id}" }) { preset ->
                                     ListItem(headlineContent = { Text(preset.name(locale)) }, supportingContent = { Text(stringResource(R.string.nutrition_recipe_example)) },
                                         modifier = Modifier.clickable { presetId = preset.id; recipeMode = true }.heightIn(min = 56.dp), colors = ListItemDefaults.colors(containerColor = palette.card))
                                 }
                             }
-                            if (results.isEmpty() && matchingPresets.isEmpty()) item { Text(stringResource(R.string.nutrition_no_results)) }
+                            if (query.isBlank() && matchingPresets.size > 6) {
+                            item(key = "expand-recipe-catalog") {
+                                TextButton(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    onClick = { showAllPresets = !showAllPresets }
+                                ) {
+                                    Text(
+                                        if (showAllPresets) stringResource(R.string.bitlut_less_recipes)
+                                        else stringResource(R.string.bitlut_all_recipes, matchingPresets.size)
+                                    )
+                                }
+                            }
+                        }
+                        if (results.isEmpty() && matchingPresets.isEmpty()) item { Text(stringResource(R.string.nutrition_no_results)) }
                         }
                         items(results, key = { it.id }) { food ->
                             ListItem(

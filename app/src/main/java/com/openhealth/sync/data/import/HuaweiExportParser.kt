@@ -1,5 +1,7 @@
 package com.openhealth.sync.data.import
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Context
 import android.net.Uri
 import com.openhealth.sync.data.ActiveCaloriesData
@@ -64,9 +66,43 @@ class HuaweiExportParser(private val context: Context) {
 
     fun parse(uri: Uri): HuaweiExportSummary {
         val stream = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("Cannot open file: $uri")
+            ?: throw IllegalArgumentException("Cannot open selected file")
 
-        return stream.use { parseStream(it, uri.lastPathSegment.orEmpty()) }
+        val displayName = try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        return stream.buffered().use { input ->
+            input.mark(8)
+            val signature = ByteArray(4)
+            var received = 0
+            while (received < signature.size) {
+                val n = input.read(signature, received, signature.size - received)
+                if (n <= 0) break
+                received += n
+            }
+            input.reset()
+
+            val zip = received == 4 &&
+                signature[0] == 0x50.toByte() &&
+                signature[1] == 0x4B.toByte() &&
+                ((signature[2] == 3.toByte() && signature[3] == 4.toByte()) ||
+                 (signature[2] == 5.toByte() && signature[3] == 6.toByte()) ||
+                 (signature[2] == 7.toByte() && signature[3] == 8.toByte()))
+
+            val fileName = displayName ?: uri.lastPathSegment.orEmpty()
+            parseStream(input, if (zip) "huawei.zip" else fileName)
+        }
     }
 
     private fun parseStream(input: InputStream, fileName: String): HuaweiExportSummary {
@@ -105,7 +141,7 @@ class HuaweiExportParser(private val context: Context) {
                         filesFound += source
                     } else if (!entry.isDirectory && shortName.endsWith(".json")) {
                         filesSkipped += source
-                        AppLogger.d(TAG, "Skipped unrecognized JSON without loading it: $source")
+                        AppLogger.d(TAG, "Skipped unsupported archive entry")
                     }
 
                     zip.closeEntry()
@@ -127,7 +163,7 @@ class HuaweiExportParser(private val context: Context) {
         val distinctSteps = steps.distinctBy { Triple(it.startTimeMs, it.endTimeMs, it.count) }
         val distinctDistances = distances.distinctBy { Triple(it.startTimeMs, it.endTimeMs, it.meters) }
         val distinctCalories = calories.distinctBy { Triple(it.startTimeMs, it.endTimeMs, it.kilocalories) }
-        val distinctActivities = activities.distinctBy { Pair(it.startTimeMs, it.endTimeMs) }
+        val distinctActivities = com.openhealth.sync.data.BridgeDataRules.preferRichSessions(activities)
 
         val snapshot = HuaweiHealthSnapshot(
             steps = distinctSteps,
@@ -186,7 +222,7 @@ class HuaweiExportParser(private val context: Context) {
         parseRecords(content, source, "distance") { obj ->
             val start = obj.huaweiTime("startTime") ?: obj.huaweiTime("start_time") ?: return@parseRecords null
             val end = obj.huaweiTime("endTime") ?: obj.huaweiTime("end_time") ?: return@parseRecords null
-            val meters = obj.positiveDouble("value", "distance", "meters") ?: return@parseRecords null
+            val meters = obj.positiveDouble("meters", "metres", "distanceMeters", "distance_meters", "distance", "value") ?: return@parseRecords null
             if (start < end) DistanceData(start, end, meters) else null
         }
 
@@ -194,7 +230,7 @@ class HuaweiExportParser(private val context: Context) {
         parseRecords(content, source, "calories") { obj ->
             val start = obj.huaweiTime("startTime") ?: obj.huaweiTime("start_time") ?: return@parseRecords null
             val end = obj.huaweiTime("endTime") ?: obj.huaweiTime("end_time") ?: return@parseRecords null
-            val kcal = obj.positiveDouble("value", "calories", "calorie", "kilocalories")
+            val kcal = obj.positiveDouble("kilocalories", "kcal", "calories", "calorie", "value")
                 ?: return@parseRecords null
             if (start < end) ActiveCaloriesData(start, end, kcal) else null
         }
@@ -203,9 +239,10 @@ class HuaweiExportParser(private val context: Context) {
         parseRecords(content, source, "activities") { obj ->
             val start = obj.huaweiTime("startTime") ?: obj.huaweiTime("start_time") ?: return@parseRecords null
             val end = obj.huaweiTime("endTime") ?: obj.huaweiTime("end_time") ?: return@parseRecords null
-            if (end - start < 60_000L) return@parseRecords null
+            if (end <= start || end - start < 60_000L) return@parseRecords null
 
             val rawType = sequenceOf(
+                "sport_type_id", "sporttypeid",
                 "sportTypeId",
                 "sport_type_id",
                 "sportType",
@@ -264,7 +301,7 @@ class HuaweiExportParser(private val context: Context) {
     private fun parseStepRecord(obj: JSONObject): StepData? {
         val start = obj.huaweiTime("startTime") ?: obj.huaweiTime("start_time") ?: return null
         val end = obj.huaweiTime("endTime") ?: obj.huaweiTime("end_time") ?: return null
-        val count = obj.nonNegativeLong("value", "steps", "count") ?: return null
+        val count = obj.nonNegativeLong("steps", "stepCount", "step_count", "count", "value") ?: return null
         return if (count > 0L && start < end) StepData(start, end, count) else null
     }
 
@@ -281,10 +318,10 @@ class HuaweiExportParser(private val context: Context) {
                 val obj = array.optJSONObject(index) ?: continue
                 parse(obj)?.let(results::add)
             }
-            AppLogger.i(TAG, "Parsed ${results.size} $label records from $source")
+            AppLogger.i(TAG, "Parsed ${results.size} $label records")
             results
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to parse $label from $source: ${e.message}")
+            AppLogger.e(TAG, "Failed to parse $label: ${e.javaClass.simpleName}")
             emptyList()
         }
     }
@@ -299,28 +336,33 @@ class HuaweiExportParser(private val context: Context) {
 
     private fun inferKind(content: String): ExportKind? {
         val array = recordsArray(content) ?: return null
-        val sample = (0 until minOf(array.length(), 20))
+        val detected = (0 until minOf(array.length(), 32))
             .mapNotNull(array::optJSONObject)
-            .firstOrNull() ?: return null
+            .mapNotNull { sample ->
+                when {
+                    sample.hasAny(
+                        "sportTypeId", "sport_type_id", "sporttypeid",
+                        "sportType", "sport_type", "workoutType", "activityType"
+                    ) -> ExportKind.ACTIVITY
+                    sample.hasAny("steps", "stepCount", "step_count") -> ExportKind.STEPS
+                    sample.hasAny(
+                        "distance", "meters", "metres",
+                        "distanceMeters", "distance_meters"
+                    ) -> ExportKind.DISTANCE
+                    sample.hasAny(
+                        "calories", "calorie", "kilocalories", "kcal"
+                    ) -> ExportKind.CALORIES
+                    else -> null
+                }
+            }
+            .distinct()
 
-        return when {
-            sample.hasAny("steps", "stepCount", "step_count") -> ExportKind.STEPS
-            sample.hasAny("distance", "meters", "metres") -> ExportKind.DISTANCE
-            sample.hasAny("calories", "calorie", "kilocalories", "kcal") -> ExportKind.CALORIES
-            sample.hasAny("sportType", "sport_type", "workoutType", "activityType") -> ExportKind.ACTIVITY
-            else -> null
-        }
+        return detected.singleOrNull()
     }
 
     private fun JSONObject.huaweiTime(key: String): Long? {
         val value = opt(key) ?: return null
-        val raw = when (value) {
-            is Number -> value.toLong()
-            is String -> value.trim().toLongOrNull()
-            else -> null
-        }?.takeIf { it > 0L } ?: return null
-
-        return if (raw < 10_000_000_000L) raw * 1000L else raw
+        return com.openhealth.sync.data.BridgeDataRules.timestampMillis(value)
     }
 
     private fun JSONObject.nonNegativeLong(vararg keys: String): Long? {

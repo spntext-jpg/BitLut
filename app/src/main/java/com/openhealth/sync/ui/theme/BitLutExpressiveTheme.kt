@@ -1,4 +1,6 @@
 package com.openhealth.sync.ui.theme
+
+// BITLUT_HEALTH_RECOVERY_V3
 import androidx.compose.ui.unit.dp
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -13,8 +15,8 @@ import androidx.compose.ui.graphics.Color
 private val AugustLightScheme = lightColorScheme(
     primary              = AugustColor.PurpleDark,
     onPrimary            = AugustColor.Surface,
-    primaryContainer     = AugustColor.GrowthStatusBg,
-    onPrimaryContainer   = AugustColor.Ink,
+    primaryContainer     = Color(0xFFECE9FF),
+    onPrimaryContainer   = AugustColor.PurpleDark,
     secondary            = AugustColor.Purple,
     onSecondary          = AugustColor.Surface,
     secondaryContainer   = AugustColor.PurpleSoft,
@@ -52,8 +54,8 @@ private val AugustDarkScheme = darkColorScheme(
     onPrimary            = AugustColor.LimeInk,
     primaryContainer     = AugustColor.DarkPrimaryContainer,
     onPrimaryContainer   = AugustColor.Surface,
-    secondary            = AugustColor.Purple,
-    onSecondary          = AugustColor.Surface,
+    secondary            = Color(0xFFC4B7FF),
+    onSecondary          = AugustColor.Ink,
     secondaryContainer   = AugustColor.DarkSecondaryContainer,
     onSecondaryContainer = AugustColor.Surface,
     tertiary             = AugustColor.Surface,
@@ -116,8 +118,8 @@ fun BitLutExpressiveTheme(content: @Composable () -> Unit) {
         shapes = androidx.compose.material3.Shapes(
             small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
             medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            large = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+            large = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
         ),
         content = content
     )

@@ -1,4 +1,13 @@
 package com.openhealth.sync
+
+// BITLUT_HEALTH_RECOVERY_V3
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -163,6 +172,42 @@ fun FinalBitLutShell(
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val palette = BitPalette.from(scheme)
 
+    val selectDestination: (MainTab) -> Unit = { destination ->
+        if (showCardLayoutEditor) {
+            showCardLayoutEditor = false
+            cardLayoutVersion++
+        }
+        if (showArchiveImport) {
+            showArchiveImport = false
+        }
+        if (destination == MainTab.Nutrition && selected != MainTab.Nutrition) {
+            nutritionEpochDay = dashboardEpochDay
+        }
+        if (destination == MainTab.Today && selected == MainTab.Today) {
+            dashboardEpochDay = null
+        }
+        selected = destination
+    }
+
+    BackHandler(
+        enabled = !showArchiveImport &&
+            (showLogViewer || showPermissionsOnboarding || showCardLayoutEditor ||
+                syncState.sourceNotice != null || selected != MainTab.Today ||
+                dashboardEpochDay != null)
+    ) {
+        when {
+            showLogViewer -> showLogViewer = false
+            showPermissionsOnboarding -> showPermissionsOnboarding = false
+            showCardLayoutEditor -> {
+                showCardLayoutEditor = false
+                cardLayoutVersion++
+            }
+            syncState.sourceNotice != null -> onSourceNoticeDismissed()
+            selected != MainTab.Today -> selected = MainTab.Today
+            dashboardEpochDay != null -> dashboardEpochDay = null
+        }
+    }
+
     // Sprint 7: the first time someone would trigger the real Health Connect
     // permission request, show a plain-language rationale screen instead --
     // the system's own permission dialog is terse ("Allow BitLut to access
@@ -181,12 +226,12 @@ fun FinalBitLutShell(
 
     AdaptiveBitLutScaffold(
         selected = selected,
-        onSelected = { selected = it },
+        onSelected = selectDestination,
         containerColor = palette.systemBackground,
         bottomBar = {
             AugustBottomNav(
                 selected = selected,
-                onSelected = { selected = it },
+                onSelected = selectDestination,
                 onSecretLogViewerTriggered = { showLogViewer = true }
             )
         }
@@ -463,6 +508,16 @@ private fun SummaryScreen(
     val day = selectedEpochDay?.let(java.time.LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
     var mealEditorDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val historical = day != today
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+
+    BackHandler(
+        enabled = mealEditorDay == null &&
+            (listState.firstVisibleItemIndex > 0 ||
+                listState.firstVisibleItemScrollOffset > 0)
+    ) {
+        scrollScope.launch { listState.animateScrollToItem(0) }
+    }
     val dayActivity = state.dailyActivity.firstOrNull { it.date == day }
     val startOfDay = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val endExclusive = day.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -474,7 +529,8 @@ private fun SummaryScreen(
 
     SpringRefreshLayout(isSyncing, onSyncNow) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            modifier = Modifier.bitLutPageArrival().fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -483,8 +539,64 @@ private fun SummaryScreen(
                     onDaySelected = { onDaySelected(if (it == today) null else it.toEpochDay()) },
                     onEdit = onEditLayout, onSync = onSyncNow)
             }
+            val canShowActivity = !state.showConnectLockScreen &&
+                !(state.isLoading && state.stepsToday == 0L && state.recentWorkouts.isEmpty())
+
+            if (canShowActivity) {
+                if (!historical) item(key = "today-activity") {
+                                        StepsHeroCard(
+                                            palette = palette,
+                                            title = stringResource(R.string.steps_today),
+                                            stepsValue = formatNumber(state.stepsToday),
+                                            goalValue = state.stepsGoal.takeIf { it > 0 }?.let { formatNumber(it) },
+                                            progress = state.stepsProgress,
+                                            progressText = stepsGoalProgressText(state.stepsToday, state.stepsGoal),
+                                            stats = listOf(
+                                                HeroStat(
+                                                    icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                                    label = stringResource(R.string.distance_short_title),
+                                                    value = formatOneDecimal(state.distanceMeters / 1000.0),
+                                                    unit = stringResource(R.string.hero_unit_km)
+                                                ),
+                                                HeroStat(
+                                                    icon = Icons.Rounded.LocalFireDepartment,
+                                                    label = stringResource(R.string.workout_stat_calories_label),
+                                                    // 0 means "no calorie data" far more often than "burned
+                                                    // nothing" (source-dependent), so show a dash, not 0 kcal.
+                                                    value = if (state.caloriesKcal > 0.0) {
+                                                        formatNumber(Math.round(state.caloriesKcal))
+                                                    } else {
+                                                        stringResource(R.string.no_data_short)
+                                                    },
+                                                    unit = stringResource(R.string.hero_unit_kcal)
+                                                ),
+                                                HeroStat(
+                                                    icon = Icons.Rounded.Schedule,
+                                                    label = stringResource(R.string.dashboard_section_workouts),
+                                                    value = formatNumber(state.workoutMinutesToday),
+                                                    unit = stringResource(R.string.hero_unit_min)
+                                                )
+                                            )
+                                        )
+                                    }
+                if (historical) item(key = "historical-activity") {
+                                        SoftCard(palette) {
+                                            Text(stringResource(R.string.dashboard_selected_day_activity), color = palette.text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                                            if (dayActivity == null) Text(stringResource(R.string.dashboard_history_unavailable), color = palette.secondaryText)
+                                            else {
+                                                Text(stringResource(R.string.dashboard_selected_day_steps, formatNumber(dayActivity.steps)), color = palette.text)
+                                                Text(stringResource(R.string.dashboard_selected_day_distance, formatOneDecimal(dayActivity.distanceMeters / 1000.0)), color = palette.secondaryText)
+                                                Text(stringResource(R.string.dashboard_selected_day_minutes, formatNumber(dayActivity.workoutMinutes)), color = palette.secondaryText)
+                                            }
+                                        }
+                                    }
+            }
+
             item(key = "nutrition") {
-                NutritionDashboardCard(palette, day, onAdd = { mealEditorDay = day.toEpochDay() },
+                NutritionDashboardCard(palette, day, onAdd = {
+                    val selectedDay = day.toEpochDay()
+                    mealEditorDay = selectedDay
+                },
                     onOpen = { onOpenNutrition(day.toEpochDay()) })
             }
             when {
@@ -518,59 +630,20 @@ private fun SummaryScreen(
                         }
                         item(key = cardType.key) { DashboardOrderedCard(palette, displayedState, cardType) }
                     }
-                    if (historical) item(key = "historical-activity") {
-                        SoftCard(palette) {
-                            Text(stringResource(R.string.dashboard_selected_day_activity), color = palette.text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
-                            if (dayActivity == null) Text(stringResource(R.string.dashboard_history_unavailable), color = palette.secondaryText)
-                            else {
-                                Text(stringResource(R.string.dashboard_selected_day_steps, formatNumber(dayActivity.steps)), color = palette.text)
-                                Text(stringResource(R.string.dashboard_selected_day_distance, formatOneDecimal(dayActivity.distanceMeters / 1000.0)), color = palette.secondaryText)
-                                Text(stringResource(R.string.dashboard_selected_day_minutes, formatNumber(dayActivity.workoutMinutes)), color = palette.secondaryText)
-                            }
-                        }
-                    }
-                    if (!historical) item(key = "today-activity") {
-                        StepsHeroCard(
-                            palette = palette,
-                            title = stringResource(R.string.steps_today),
-                            stepsValue = formatNumber(state.stepsToday),
-                            goalValue = state.stepsGoal.takeIf { it > 0 }?.let { formatNumber(it) },
-                            progress = state.stepsProgress,
-                            progressText = stepsGoalProgressText(state.stepsToday, state.stepsGoal),
-                            stats = listOf(
-                                HeroStat(
-                                    icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                                    label = stringResource(R.string.distance_short_title),
-                                    value = formatOneDecimal(state.distanceMeters / 1000.0),
-                                    unit = stringResource(R.string.hero_unit_km)
-                                ),
-                                HeroStat(
-                                    icon = Icons.Rounded.LocalFireDepartment,
-                                    label = stringResource(R.string.workout_stat_calories_label),
-                                    // 0 means "no calorie data" far more often than "burned
-                                    // nothing" (source-dependent), so show a dash, not 0 kcal.
-                                    value = if (state.caloriesKcal > 0.0) {
-                                        formatNumber(Math.round(state.caloriesKcal))
-                                    } else {
-                                        stringResource(R.string.no_data_short)
-                                    },
-                                    unit = stringResource(R.string.hero_unit_kcal)
-                                ),
-                                HeroStat(
-                                    icon = Icons.Rounded.Schedule,
-                                    label = stringResource(R.string.dashboard_section_workouts),
-                                    value = formatNumber(state.workoutMinutesToday),
-                                    unit = stringResource(R.string.hero_unit_min)
-                                )
-                            )
-                        )
-                    }
+
+
                 }
             }
         }
     }
     mealEditorDay?.let { epochDay ->
-        DashboardMealEditor(palette, epochDay, onDismiss = { mealEditorDay = null })
+        androidx.compose.runtime.key(epochDay) {
+            DashboardMealEditor(
+                palette = palette,
+                epochDay = epochDay,
+                onDismiss = { mealEditorDay = null }
+            )
+        }
     }
 }
 
@@ -897,6 +970,12 @@ private fun LastSevenDaysCard(palette: BitPalette, state: DashboardUiState) {
             )
         }
         Spacer(Modifier.height(14.dp))
+        WeeklyStepsChart(
+            palette = palette,
+            history = state.dailyActivity,
+            today = journalToday()
+        )
+        Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SevenDayStat(
                 modifier = Modifier.weight(1f),
@@ -1245,7 +1324,8 @@ private fun WorkoutStatsGrid(
         // (2026-08-22, see workoutMetricDisplays()'s doc comment for why).
         // take(4) is a cap, not a guarantee -- workoutMetricDisplays() may
         // return 3 or 4 items depending on exercise type.
-        metrics.take(4).chunked(2).forEach { rowMetrics ->
+        val columns = if (LocalConfiguration.current.fontScale >= 1.3f) 1 else 2
+        metrics.take(4).chunked(columns).forEach { rowMetrics ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1259,7 +1339,7 @@ private fun WorkoutStatsGrid(
                         value = metric.value
                     )
                 }
-                if (rowMetrics.size == 1) Spacer(Modifier.weight(1f))
+                if (columns == 2 && rowMetrics.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -1279,7 +1359,7 @@ private fun WorkoutStat(
             color = palette.secondaryText,
             fontWeight = FontWeight.Medium,
             fontSize = 12.sp,
-            maxLines = 1,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(3.dp))
@@ -1287,8 +1367,8 @@ private fun WorkoutStat(
             text = value,
             color = valueColor,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            maxLines = 1,
+            fontSize = 16.sp,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -1743,7 +1823,7 @@ private fun EngravedSignature(palette: BitPalette) {
     ) {
         Text(
             text = "$text · $versionLine",
-            color = palette.secondaryText.copy(alpha = 0.4f),
+            color = palette.secondaryText.copy(alpha = 0.85f),
             fontWeight = FontWeight.Normal,
             fontSize = 12.sp
         )
@@ -2041,13 +2121,13 @@ private fun GoalStepperButton(
  */
 internal object HealthAccent {
     @Composable
-    fun activity(): Color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    fun activity(): Color = MaterialTheme.colorScheme.primary
 
     @Composable
-    fun violet(): Color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    fun violet(): Color = MaterialTheme.colorScheme.secondary
 
     @Composable
-    fun mind(): Color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    fun mind(): Color = MaterialTheme.colorScheme.primary
 }
 
 /**
@@ -2132,8 +2212,9 @@ private fun PillActionButton(
         Text(
             text = text,
             fontWeight = FontWeight.Bold,
-            fontSize = if (compact) 12.sp else 14.sp,
-            maxLines = 1,
+            fontSize = if (compact) 13.sp else 16.sp,
+            maxLines = 3,
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -2412,6 +2493,13 @@ private fun StepsHeroCard(
     stats: List<HeroStat>
 ) {
     val safeProgress = progress?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+    val stepAccent = if (palette.dark) Color(0xFFFFA45B) else Color(0xFFAE4700)
+    val stepFill = if (palette.dark) Color(0xFFFF9D45) else Color(0xFFE46A12)
+    val animatedProgress by animateFloatAsState(
+        targetValue = safeProgress ?: 0f,
+        animationSpec = tween(420, easing = AugustMotion.StandardEasing),
+        label = "dailyStepsProgress"
+    )
     SoftCard(
         palette = palette,
         modifier = Modifier.fillMaxWidth(),
@@ -2424,9 +2512,9 @@ private fun StepsHeroCard(
         ) {
             Text(
                 text = title,
-                color = palette.secondaryText,
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                color = stepAccent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -2438,12 +2526,12 @@ private fun StepsHeroCard(
                         // Lime, like the progress bar below it (Lime text on this
                         // 16% Lime-over-NavyRaised fill is 9.18:1). Tangerine is
                         // reserved for sync and the Settings toggle.
-                        .background(palette.heroAccent.copy(alpha = 0.12f))
+                        .background(stepAccent.copy(alpha = 0.11f))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.hero_goal_percent, (safeProgress * 100).toInt()),
-                        color = palette.heroAccent,
+                        color = stepAccent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                         maxLines = 1
@@ -2475,21 +2563,21 @@ private fun StepsHeroCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
+                    .height(10.dp)
                     .clip(RoundedCornerShape(AugustRadius.Pill))
-                    .background(AugustColor.NavySoft)
+                    .background(stepFill.copy(alpha = 0.15f))
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(safeProgress)
-                        .height(8.dp)
+                        .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                        .height(10.dp)
                         .clip(RoundedCornerShape(AugustRadius.Pill))
-                        .background(AugustColor.Lime)
+                        .background(stepFill)
                 )
             }
         }
         if (progressText != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = progressText,
                 color = palette.secondaryText,
@@ -2526,28 +2614,36 @@ private fun StepsHeroCard(
 @Composable
 private fun HeroStatTile(palette: BitPalette, stat: HeroStat, modifier: Modifier = Modifier) {
     val spoken = "${stat.label}: ${stat.value} ${stat.unit}"
+    val metricColor = when (stat.icon) {
+        Icons.Rounded.LocalFireDepartment ->
+            if (palette.dark) Color(0xFFFF818C) else Color(0xFFBA2847)
+        Icons.Rounded.Schedule ->
+            if (palette.dark) Color(0xFF77CBFF) else Color(0xFF0063A6)
+        else ->
+            if (palette.dark) Color(0xFF62DDB5) else Color(0xFF087653)
+    }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(AugustRadius.Control))
             .background(palette.soft)
             .semantics(mergeDescendants = true) { contentDescription = spoken }
-            .padding(horizontal = 10.dp, vertical = 12.dp)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(28.dp)
                 .clip(RoundedCornerShape(AugustRadius.Pill))
-                .background(AugustColor.Lime),
+                .background(metricColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = stat.icon,
                 contentDescription = null,
-                tint = AugustColor.Ink,
+                tint = metricColor,
                 modifier = Modifier.size(16.dp)
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             text = stat.value,
             color = palette.text,
@@ -2698,7 +2794,7 @@ internal data class BitPalette(
     val mind: Color,
     val backgroundBrush: Brush
 ) {
-    val heroAccent: Color get() = if (dark) AugustColor.Lime else AugustColor.InkSoft
+    val heroAccent: Color get() = if (dark) Color(0xFF65DDA4) else Color(0xFF08764E)
     val soft: Color get() = if (dark) AugustColor.NavySoft else AugustColor.Soft
 
     companion object {

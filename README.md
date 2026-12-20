@@ -97,13 +97,13 @@ BitLut uses the **August** design system: Navy, Lime, Tangerine, Purple, Inter V
 
 Current UI principles:
 
-- quiet 18 dp cards, 16 dp controls and a pale light-theme canvas;
+- quiet 22 dp cards, 18 dp controls and a pale light-theme canvas;
 - rounded rectangular controls and comfortable touch targets;
 - Lime reserved for the primary action;
 - restrained tween motion on interactive controls;
 - no decorative bounce on static content;
 - theme-aware four-tab dock with a selected-tab surface, and a navigation rail on larger windows;
-- four tabs: Today (week/date navigation, direct meal calculator, workouts, records and activity), Workouts (general training tips), Nutrition (200 offline foods, 24 simple meal presets, editable ingredients, gram-based calories/macros, custom entries and a private food log, never uploaded or written to Health Connect) and Settings;
+- four tabs: Today (week/date navigation, direct meal calculator, workouts, records and activity), Workouts (general training tips), Nutrition (200 offline foods, 126 simple meal presets, editable ingredients, gram-based calories/macros, custom entries and a private food log, never uploaded or written to Health Connect) and Settings;
 - one elastic pull-to-sync indicator, with the content displaced until sync and the dashboard refresh finish.
 
 Settings groups source/sync actions, the steps goal, appearance, six-category export verification and copyable provenance report and local logs. Nutrition has an optional user-entered calorie target.
@@ -195,3 +195,21 @@ Before changing code, read `agents.md`, `context.md`, `SESSION_HANDOFF.md`, `des
 **BitLut** · built for reliable local health-data interoperability on Huawei-first Android devices
 
 </div>
+
+<!-- BITLUT_HEALTH_RECOVERY_V3 -->
+
+## Health recovery V3
+
+Current dashboard: steps first, nutrition second, configurable supporting cards. Nutrition includes 200 USDA reference foods and 126 editable meal examples. Health Connect writes use the installed BitLut package and actual granted permissions. The export check distinguishes missing write permissions from local read-back. Destination apps independently decide which sources and record types they accept.
+
+### NeoGlass interface
+
+BitLut uses a shared adaptive glass surface treatment, restrained
+pointer hover and finite screen transitions. The dashboard prioritizes
+steps and nutrition, with configurable secondary cards.
+
+The nutrition catalogue contains 200 USDA reference products and
+126 editable meal presets. Recipe values are estimates for the selected
+ingredients and portions.
+
+Production validation: [release checklist](docs/PRODUCTION_CHECKLIST.md).

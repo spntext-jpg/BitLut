@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -362,8 +364,15 @@ class MainActivity : ComponentActivity() {
      * callbacks are also lifecycle-scoped in this file.
      */
     // BITLUT_OBSERVE_BACKGROUND_SYNC_ACTIVITY_2026_08_31
+    private var lastDashboardRefreshElapsed = 0L
+
     private fun refreshDashboardAfterSync() {
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
+        val currentElapsed = android.os.SystemClock.elapsedRealtime()
+        if (lastDashboardRefreshElapsed > 0L &&
+            currentElapsed - lastDashboardRefreshElapsed in 0L until 1200L
+        ) return
+        lastDashboardRefreshElapsed = currentElapsed
         lifecycleScope.launch {
             try {
                 if (syncViewModel.googleManager.canReadInBackground()) {
@@ -503,8 +512,17 @@ class MainActivity : ComponentActivity() {
                         ).show()
                         requestGoogleHealthPermissions()
                     },
-                    onCompleted = { success -> syncViewModel.markSyncCompleted(success) },
-                    onDashboardRefresh = { dashboardViewModel.refresh(force = true) }
+                    onCompleted = { success ->
+                        syncViewModel.markSyncCompleted(success)
+                        if (!success && announceUnavailableSource) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.bitlut_sync_not_confirmed),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    onDashboardRefresh = { refreshDashboardAfterSync() }
                 )
             } finally {
                 manualSyncTriggerInFlight.set(false)

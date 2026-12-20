@@ -1,5 +1,7 @@
 package com.openhealth.sync.domain
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
@@ -37,9 +39,9 @@ class SyncOrchestrator(
         onCompleted: (Boolean) -> Unit,
         onDashboardRefresh: () -> Unit
     ) {
-        val now = System.currentTimeMillis()
+        val now = android.os.SystemClock.elapsedRealtime()
         val elapsedSinceLast = now - lastTriggeredAtMs.get()
-        if (elapsedSinceLast < MIN_INTERVAL_BETWEEN_TRIGGERS_MS) {
+        if (lastTriggeredAtMs.get() != 0L && elapsedSinceLast in 0L until MIN_INTERVAL_BETWEEN_TRIGGERS_MS) {
             AppLogger.i(TAG, "Sync trigger debounced (last one ${elapsedSinceLast}ms ago)")
             return
         }
@@ -77,9 +79,15 @@ class SyncOrchestrator(
                     WorkInfo.State.SUCCEEDED -> {
                         liveData.removeObserver(this)
                         val reason = info.outputData.getString("reason")
+                        if (reason != "sync_success" && reason != "sync_already_running") {
+                            AppLogger.w(TAG, "Sync did not complete a full transfer: $reason")
+                            onCompleted(false)
+                            onDashboardRefresh()
+                            return
+                        }
                         if (reason == "sync_already_running") {
                             AppLogger.i(TAG, "Sync deferred to an already-running sync; scheduling follow-up refreshes")
-                            onCompleted(true)
+                            onCompleted(false)
                             lifecycleOwner.lifecycleScope.launch {
                                 for (delayMs in LEASE_COLLISION_RETRY_DELAYS_MS) {
                                     delay(delayMs)

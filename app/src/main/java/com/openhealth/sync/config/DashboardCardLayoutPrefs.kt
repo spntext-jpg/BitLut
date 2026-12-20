@@ -1,12 +1,14 @@
 package com.openhealth.sync.config
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Context
 import android.content.SharedPreferences
 import com.openhealth.sync.data.remote.HuaweiConfig
 
 /**
  * The reorderable/hideable workout and record cards on Today, below the pinned
- * date selector and nutrition card; the activity summary follows them. Order here is only the fallback DEFAULT_ORDER;
+ * date selector, steps summary and nutrition card. Order here is only the fallback DEFAULT_ORDER;
  * the person's actual order/visibility lives in DashboardCardLayoutPrefs.
  *
  * ACTIVITY_RINGS was removed (2026-08): steps synced reliably, but Huawei's
@@ -67,13 +69,29 @@ class DashboardCardLayoutPrefs(context: Context) {
 
     /** Full ordered list (including hidden cards) -- used by the editor screen. */
     fun allCardsForEditor(): List<DashboardCardType> {
-        val raw = prefs.getString(KEY_ORDER, null) ?: return DashboardCardType.DEFAULT_ORDER
-        val saved = raw.split(",").mapNotNull { DashboardCardType.fromKey(it) }
+        val raw = prefs.getString(KEY_ORDER, null) ?: return (DashboardCardType.DEFAULT_ORDER + DashboardCardType.entries).distinct()
+        val saved = raw.split(",").mapNotNull { DashboardCardType.fromKey(it.trim()) }.distinct()
         val missing = DashboardCardType.DEFAULT_ORDER.filter { it !in saved }
-        return saved + missing
+        return (saved + missing + DashboardCardType.entries).distinct()
     }
 
-    fun hiddenKeys(): Set<String> = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty()
+    fun hiddenKeys(): Set<String> {
+        val existing = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty().toSet()
+        if (prefs.getBoolean(KEY_VISIBILITY_MIGRATED, false)) return existing
+
+        val savedOrder = prefs.getString(KEY_ORDER, null)
+            ?.split(",")?.map { it.trim() }.orEmpty()
+
+        val migrated = if (DashboardCardType.STREAK.key !in savedOrder) {
+            existing + DashboardCardType.STREAK.key
+        } else existing
+
+        prefs.edit()
+            .putStringSet(KEY_HIDDEN, migrated)
+            .putBoolean(KEY_VISIBILITY_MIGRATED, true)
+            .apply()
+        return migrated
+    }
 
     /** What the Today screen actually renders: ordered, with hidden cards filtered out. */
     fun orderedVisibleCards(): List<DashboardCardType> {
@@ -82,7 +100,7 @@ class DashboardCardLayoutPrefs(context: Context) {
     }
 
     fun setOrder(order: List<DashboardCardType>) {
-        prefs.edit().putString(KEY_ORDER, order.joinToString(",") { it.key }).apply()
+        prefs.edit().putString(KEY_ORDER, order.distinct().joinToString(",") { it.key }).apply()
     }
 
     fun setHidden(type: DashboardCardType, hidden: Boolean) {
@@ -92,6 +110,7 @@ class DashboardCardLayoutPrefs(context: Context) {
     }
 
     companion object {
+        private const val KEY_VISIBILITY_MIGRATED = "dashboard_visibility_migrated_v3"
         private const val KEY_ORDER = "dashboard_card_order"
         private const val KEY_HIDDEN = "dashboard_card_hidden"
     }

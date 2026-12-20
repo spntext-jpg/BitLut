@@ -1,5 +1,9 @@
 package com.openhealth.sync.ui
 
+// BITLUT_HEALTH_RECOVERY_V3
+
+import androidx.activity.compose.BackHandler
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -68,6 +72,19 @@ fun ImportScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val handleBack: () -> Unit = {
+        when (state) {
+            is ImportState.Preview, is ImportState.Error -> viewModel.reset()
+            is ImportState.Writing, is ImportState.Parsing -> onBack()
+            else -> {
+                viewModel.reset()
+                onBack()
+            }
+        }
+    }
+
+    BackHandler(onBack = handleBack)
+
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -79,11 +96,8 @@ fun ImportScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.import_screen_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        viewModel.reset()
-                        onBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                    IconButton(onClick = handleBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.dashboard_back))
                     }
                 }
             )
@@ -320,7 +334,7 @@ private fun DataSummaryCard(icon: @Composable () -> Unit, label: String, count: 
 @Composable
 private fun SuccessContent(state: ImportState.Success, onDone: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -379,7 +393,7 @@ private fun resolveErrorMessage(raw: String): String {
 @Composable
 private fun ErrorContent(message: String, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

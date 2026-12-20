@@ -1,5 +1,7 @@
 package com.openhealth.sync.ui.theme
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -29,12 +31,12 @@ import com.openhealth.sync.R
 
 internal object AugustColor {
     // August v3 core neutrals.
-    val Ink = Color(0xFF151728)
-    val InkSoft = Color(0xFF292C3E)
-    val Muted = Color(0xFF6F7385)
-    val Canvas = Color(0xFFF1F1F6)
+    val Ink = Color(0xFF17181C)
+    val InkSoft = Color(0xFF535660)
+    val Muted = Color(0xFF60636D)
+    val Canvas = Color(0xFFF2F2F7)
     val Surface = Color(0xFFFFFFFF)
-    val Soft = Color(0xFFF2F3F7)
+    val Soft = Color(0xFFF3F4F8)
 
     // Brand/action: Lime is a filled surface with Ink foreground.
     val Lime = Color(0xFFDFFF6A)
@@ -44,8 +46,8 @@ internal object AugustColor {
 
     // Interaction/focus: Purple is secondary, never the primary CTA.
     val Purple = Color(0xFF6E5CF6)
-    val PurpleDark = Color(0xFF5140DC)
-    val PurpleSoft = Color(0xFFEEEAFF)
+    val PurpleDark = Color(0xFF4C3BC4)
+    val PurpleSoft = Color(0xFFEEEBFF)
 
     // Tangerine (2026-08-22): trending warm-orange "on/active" signal for two
     // specific spots -- Settings toggle "on" track and the bottom nav's
@@ -72,10 +74,10 @@ internal object AugustColor {
     val TangerineActive = Color(0xFFDD7A00)
 
     // Dark architectural anchor.
-    val Navy = Color(0xFF151728)
-    val NavyRaised = Color(0xFF1C1E33)
-    val NavySoft = Color(0xFF24263D)
-    val DarkSecondaryText = Color(0xFFB8BDCE)
+    val Navy = Color(0xFF0C0D12)
+    val NavyRaised = Color(0xFF1C1D24)
+    val NavySoft = Color(0xFF292B34)
+    val DarkSecondaryText = Color(0xFFC2C5D0)
 
     // Compatibility aliases for incremental migration of existing call sites.
     // New UI code should prefer the semantic v3 names above.
@@ -99,8 +101,8 @@ internal object AugustColor {
     val DangerFg = Color(0xFFA43F3F)
     val GrowthStatusBg = Color(0xFFE7FF9D)
 
-    val BorderLight = Color(0x1C151728)
-    val BorderDark = Color(0x1AFFFFFF)
+    val BorderLight = Color(0x14171A24)
+    val BorderDark = Color(0x1DFFFFFF)
 
     // Derived dark containers used by the existing Material bridge.
     val DarkPrimaryContainer = NavySoft
@@ -115,12 +117,12 @@ internal object AugustColor {
  *  more generous rounding) -- Control/Compact/Pill/WorkSurface untouched. */
 internal object AugustRadius {
     val Compact = 14.dp
-    val Control = 16.dp
+    val Control = 18.dp
     val Pill = 999.dp
     val Button = Control
-    val Card = 18.dp
+    val Card = 22.dp
     val WorkSurface = 26.dp
-    val Hero = 20.dp
+    val Hero = 26.dp
 }
 
 /** Section 5 spacing scale, verbatim: 0,2,4,6,8,10,12,14,16,18,20,22,24,28,
@@ -293,15 +295,15 @@ internal val AugustTypography = Typography(
         fontWeight = FontWeight(850),
         fontSize = 40.sp,
         lineHeight = 40.sp,
-        letterSpacing = (-0.055).em,
+        letterSpacing = (-0.035).em,
         fontFeatureSettings = "tnum",
     ),
     headlineLarge = TextStyle( // Heading 2 (page title)
         fontFamily = AugustFont.Family,
         fontWeight = FontWeight(820),
         fontSize = 32.sp,
-        lineHeight = 33.sp,
-        letterSpacing = (-0.05).em,
+        lineHeight = 39.sp,
+        letterSpacing = (-0.035).em,
         fontFeatureSettings = "tnum",
     ),
     titleLarge = TextStyle( // Heading 3 (section title)
@@ -321,9 +323,9 @@ internal val AugustTypography = Typography(
     titleSmall = TextStyle( // Label (eyebrows, badges, captions)
         fontFamily = AugustFont.Family,
         fontWeight = FontWeight(800),
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.10.em,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.em,
     ),
     bodyLarge = TextStyle( // Lead (hero supporting copy)
         fontFamily = AugustFont.Family,
@@ -358,8 +360,8 @@ internal val AugustTypography = Typography(
     labelSmall = TextStyle( // Micro (system labels, compact metadata)
         fontFamily = AugustFont.Family,
         fontWeight = FontWeight(850),
-        fontSize = 9.sp,
-        lineHeight = 12.sp,
-        letterSpacing = 0.09.em,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.01.em,
     ),
 )

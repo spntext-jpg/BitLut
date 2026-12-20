@@ -1,5 +1,7 @@
 package com.openhealth.sync.data
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -288,6 +290,7 @@ class GoogleHealthManager(
      * shares one real result instead of each hitting the provider.
      */
     private val permissionCheckMutex = Mutex()
+    private val snapshotWriteMutex = Mutex()
     private val cachedPermissions = AtomicReference<Pair<Set<String>, Long>?>(null)
 
     val healthConnectClient: HealthConnectClient?
@@ -334,7 +337,9 @@ class GoogleHealthManager(
             val client = healthConnectClient ?: runCatching {
                 HealthConnectClient.getOrCreate(context)
             }.getOrNull()
-            val available = client != null && HealthConnectSdkAvailability.supportsBackgroundRead(client)
+            val available = client != null && runCatching {
+                HealthConnectSdkAvailability.supportsBackgroundRead(client)
+            }.getOrDefault(false)
             return HealthPermissionPolicy.requestPermissions + if (available) setOf(
                 androidx.health.connect.client.permission.HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
             ) else emptySet()
@@ -347,6 +352,7 @@ class GoogleHealthManager(
         val client = resolveClient() ?: return ExportDiagnostic(available = false)
         // Fresh permission snapshot for explicit diagnostics, not the normal cached view.
         val granted = client.permissionController.getGrantedPermissions()
+        cachedPermissions.set(granted to android.os.SystemClock.elapsedRealtime())
         val end = Instant.now()
         val start = end.minusSeconds(7 * 86400L)
         val origin = context.packageName
@@ -392,11 +398,17 @@ class GoogleHealthManager(
         checkType("ActiveCaloriesBurned", ActiveCaloriesBurnedRecord::class)
         checkType("FloorsClimbed", FloorsClimbedRecord::class)
         checkType("ElevationGained", ElevationGainedRecord::class)
-        val backgroundRead = if (interrupted) false else try { canReadInBackground() }
+        val backgroundRead = if (interrupted) false else try {
+            androidx.health.connect.client.permission.HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND in granted
+        }
         catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) { false }
         return ExportDiagnostic(true, origin, start.toEpochMilli(), end.toEpochMilli(), probes,
-            installedSignerFingerprints(), backgroundRead, newestWorkout, interrupted)
+            installedSignerFingerprints(), backgroundRead, newestWorkout, interrupted,
+            missingWritePermissions = (HealthPermissionPolicy.importWritePermissions - granted)
+                .map { it.substringAfterLast('.') }.sorted(),
+            selectedSource = dataSourcePrefs.selected().name
+        )
     }
 
     /** APK identity, not a health-record signature or proof of sensor authenticity. */
@@ -472,14 +484,14 @@ class GoogleHealthManager(
     private suspend fun grantedPermissionsOrEmpty(): Set<String> {
         val stalePermissions = cachedPermissions.get()?.first
         cachedPermissions.get()?.let { (granted, atMs) ->
-            if (System.currentTimeMillis() - atMs < PERMISSION_CACHE_TTL_MS) return granted
+            if (android.os.SystemClock.elapsedRealtime() - atMs in 0L until PERMISSION_CACHE_TTL_MS) return granted
         }
         return permissionCheckMutex.withLock {
             // Re-check after acquiring the lock: another caller may have just
             // refreshed this while we were waiting our turn -- most calls in
             // a burst will hit this and never touch the provider at all.
             cachedPermissions.get()?.let { (granted, atMs) ->
-                if (System.currentTimeMillis() - atMs < PERMISSION_CACHE_TTL_MS) return@withLock granted
+                if (android.os.SystemClock.elapsedRealtime() - atMs in 0L until PERMISSION_CACHE_TTL_MS) return@withLock granted
             }
 
             val client = resolveClient() ?: return@withLock emptySet()
@@ -528,7 +540,7 @@ class GoogleHealthManager(
                 }
             }
             if (cachePermissionSnapshot) {
-                cachedPermissions.set(granted to System.currentTimeMillis())
+                cachedPermissions.set(granted to android.os.SystemClock.elapsedRealtime())
             }
             granted
         }
@@ -569,11 +581,17 @@ class GoogleHealthManager(
     override suspend fun hasAllPermissions(): Boolean =
         hasPermissions(requiredPermissions(), "full connection")
 
-    override suspend fun missingSyncPermissions(): Set<String> =
-        missingPermissions(currentSyncPermissions(), "selected-source sync")
+    override suspend fun missingSyncPermissions(): Set<String> {
+        val required = currentSyncPermissions()
+        val missing = missingPermissions(required, "selected-source sync")
+        if (!isHuaweiBridgeSourceSelected()) return missing
+
+        // A missing optional category must not prevent other authorized writes.
+        return if (missing.size == required.size) missing else emptySet()
+    }
 
     override suspend fun hasSyncPermissions(): Boolean =
-        hasPermissions(currentSyncPermissions(), "selected-source sync")
+        missingSyncPermissions().isEmpty()
 
     override suspend fun hasDashboardReadPermissions(): Boolean =
         hasPermissions(HealthPermissionPolicy.dashboardReadPermissions, "dashboard read")
@@ -588,31 +606,142 @@ class GoogleHealthManager(
      * single permanently-failing category would block the cursor for every
      * other category forever, retry after retry.
      */
-    override suspend fun writeSnapshot(snapshot: HuaweiHealthSnapshot): WriteSnapshotResult {
-        // Keep writes sequential to bound Health Connect IPC pressure. Since
-        // 2026-09-16 v2, daily steps are stable-ID/version upserts and NEVER
-        // perform a time-range delete: that old reconcile deleted the
-        // workout-scoped StepsRecord values introduced on 2026-08-30 and then
-        // recreated them on every sync, producing avoidable downstream
-        // DeletionChange/UpsertionChange churn.
-        // BITLUT_SESSION_METRICS_WRITE_ORDER_2026_08_30
-        val results = listOf(
-            "steps" to writeStepsBatch(snapshot.steps),
-            "distance" to writeDistanceBatch(snapshot.distances),
-            "floors" to writeFloorsBatch(snapshot.floors),
-            "elevation" to writeElevationBatch(snapshot.elevations),
-            "activeCalories" to writeActiveCaloriesBatch(snapshot.activeCalories),
-            "activitySessions" to writeActivitySessionsBatch(workoutFilterPrefs.apply(snapshot.activities))
-        )
-
-        val succeeded = results.filter { it.second }.map { it.first }.toSet()
-        val failed = results.filterNot { it.second }.map { it.first }.toSet()
-
-        if (failed.isNotEmpty()) {
-            AppLogger.e(TAG, "writeSnapshot partial failure: ${failed.joinToString()}")
+    override suspend fun writeSnapshot(snapshot: HuaweiHealthSnapshot): WriteSnapshotResult =
+        snapshotWriteMutex.withLock {
+            writeAuthorizedSnapshot(snapshot)
         }
 
-        return WriteSnapshotResult(succeededCategories = succeeded, failedCategories = failed)
+    private suspend fun writeAuthorizedSnapshot(
+        snapshot: HuaweiHealthSnapshot
+    ): WriteSnapshotResult {
+        val client = resolveClient()
+            ?: throw HealthConnectTransportException(
+                "resolve writer",
+                java.io.IOException("Health Connect unavailable")
+            )
+
+        val granted = try {
+            client.permissionController.getGrantedPermissions().also {
+                cachedPermissions.set(it to android.os.SystemClock.elapsedRealtime())
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (denied: SecurityException) {
+            invalidateClientCache()
+            throw denied
+        } catch (error: Exception) {
+            invalidateClientCache()
+            throw HealthConnectTransportException("write preflight", error)
+        }
+
+        fun allowed(type: KClass<out Record>): Boolean =
+            androidx.health.connect.client.permission.HealthPermission
+                .getWritePermission(type) in granted
+
+        val succeeded = linkedSetOf<String>()
+        val failed = linkedSetOf<String>()
+        val denied = linkedSetOf<String>()
+
+        suspend fun writeCategory(
+            name: String,
+            hasRecords: Boolean,
+            permitted: Boolean,
+            write: suspend () -> Boolean
+        ) {
+            if (!hasRecords) return
+
+            if (!permitted) {
+                denied += name
+                AppLogger.w(TAG, "Write permission missing: $name")
+                return
+            }
+
+            try {
+                if (write()) succeeded += name else failed += name
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (transport: HealthConnectTransportException) {
+                throw transport
+            } catch (security: SecurityException) {
+                invalidateClientCache()
+                throw security
+            } catch (error: IllegalArgumentException) {
+                failed += name
+                AppLogger.w(TAG, "Invalid source data in category: $name")
+            }
+        }
+
+        val canSteps = allowed(StepsRecord::class)
+        val canDistance = allowed(DistanceRecord::class)
+        val canCalories = allowed(ActiveCaloriesBurnedRecord::class)
+        val sessions = workoutFilterPrefs.apply(snapshot.activities)
+
+        writeCategory(
+            "steps", snapshot.steps.isNotEmpty(), canSteps
+        ) {
+            writeStepsBatch(snapshot.steps)
+        }
+
+        writeCategory(
+            "distance", snapshot.distances.isNotEmpty(), canDistance
+        ) {
+            writeDistanceBatch(snapshot.distances)
+        }
+
+        writeCategory(
+            "floors", snapshot.floors.isNotEmpty(), allowed(FloorsClimbedRecord::class)
+        ) {
+            writeFloorsBatch(snapshot.floors)
+        }
+
+        writeCategory(
+            "elevation", snapshot.elevations.isNotEmpty(), allowed(ElevationGainedRecord::class)
+        ) {
+            writeElevationBatch(snapshot.elevations)
+        }
+
+        writeCategory(
+            "activeCalories", snapshot.activeCalories.isNotEmpty(), canCalories
+        ) {
+            writeActiveCaloriesBatch(snapshot.activeCalories)
+        }
+
+        writeCategory(
+            "activitySessions", sessions.isNotEmpty(), allowed(ExerciseSessionRecord::class)
+        ) {
+            writeActivitySessionsBatch(
+                records = sessions,
+                canWriteSteps = canSteps,
+                canWriteDistance = canDistance,
+                canWriteActiveCalories = canCalories
+            )
+        }
+
+        if (!canSteps && sessions.any {
+                (it.steps ?: 0L) > 0L &&
+                    SessionSubMetric.STEPS in sessionSubMetricsFor(it.exerciseType)
+            }) denied += "steps"
+
+        if (!canDistance && sessions.any {
+                BridgeDataRules.validMetric(it.distanceMeters) &&
+                    SessionSubMetric.DISTANCE in sessionSubMetricsFor(it.exerciseType)
+            }) denied += "distance"
+
+        if (!canCalories && sessions.any {
+                BridgeDataRules.validMetric(it.activeCaloriesKcal)
+            }) denied += "activeCalories"
+
+        AppLogger.i(
+            TAG,
+            "Health Connect write results: successful=${succeeded.joinToString()}, " +
+                "failed=${failed.joinToString()}, denied=${denied.joinToString()}"
+        )
+
+        return WriteSnapshotResult(
+            succeededCategories = succeeded,
+            failedCategories = failed + denied,
+            deniedCategories = denied
+        )
     }
 
     private fun dailyStepRecordVersion(record: StepData): Long {
@@ -643,7 +772,14 @@ class GoogleHealthManager(
 
     suspend fun writeStepsBatch(records: List<StepData>): Boolean {
         val validSourceRecords = records
-            .filter { it.count > 0 && it.startTimeMs < it.endTimeMs }
+            .filter {
+                it.count in 1L..1_000_000L &&
+                    BridgeDataRules.validInterval(it.startTimeMs, it.endTimeMs)
+            }
+            .distinctBy {
+                if (it.sourceId != null) "daily:${it.sourceId}"
+                else "raw:${it.startTimeMs}:${it.endTimeMs}"
+            }
         val valid = validSourceRecords.map {
             val start = Instant.ofEpochMilli(it.startTimeMs)
             val end = Instant.ofEpochMilli(it.endTimeMs)
@@ -704,7 +840,8 @@ class GoogleHealthManager(
         toRecord: (T, Instant, Instant) -> Record
     ): Boolean {
         val valid = records
-            .filter { hasValue(it) && startTimeMs(it) < endTimeMs(it) }
+            .filter { hasValue(it) && BridgeDataRules.validInterval(startTimeMs(it), endTimeMs(it)) }
+            .distinctBy { startTimeMs(it) to endTimeMs(it) }
             .map {
                 val start = Instant.ofEpochMilli(startTimeMs(it))
                 val end = Instant.ofEpochMilli(endTimeMs(it))
@@ -877,7 +1014,7 @@ class GoogleHealthManager(
      */
     private fun workoutRecordVersion(session: ActivitySessionData): Long {
         val key = workoutVersionKey(session.startTimeMs, session.endTimeMs)
-        val fingerprint = workoutFingerprint(session)
+        val fingerprint = "v3:" + workoutFingerprint(session)
         val stored = workoutSummaryPrefs.getString(key, null)
         val separator = stored?.indexOf('|') ?: -1
         val previousVersion = if (separator > 0) stored?.substring(0, separator)?.toLongOrNull() else null
@@ -977,7 +1114,7 @@ class GoogleHealthManager(
     ): List<ActivitySessionData> {
         val exactDeduplicated = records
             .asSequence()
-            .filter { it.startTimeMs < it.endTimeMs }
+            .filter { BridgeDataRules.validInterval(it.startTimeMs, it.endTimeMs) }
             .groupBy { Pair(it.startTimeMs, it.endTimeMs) }
             .values
             .map { duplicates -> duplicates.reduce(::preferWorkoutSession) }
@@ -1007,7 +1144,12 @@ class GoogleHealthManager(
         return normalized
     }
 
-    private suspend fun writeActivitySessionsBatch(records: List<ActivitySessionData>): Boolean {
+    private suspend fun writeActivitySessionsBatch(
+        records: List<ActivitySessionData>,
+        canWriteSteps: Boolean,
+        canWriteDistance: Boolean,
+        canWriteActiveCalories: Boolean
+    ): Boolean {
         // BITLUT_WORKOUT_HARDENING_V4
         val validSessions = normalizeWorkoutSessionsForHealthConnect(records)
 
@@ -1157,8 +1299,8 @@ class GoogleHealthManager(
             // produced on this device, which would itself be untrustworthy
             // data.
             val allowedSubMetrics = sessionSubMetricsFor(session.exerciseType)
-            val sessionDistanceMeters = session.distanceMeters?.takeIf { it > 0.0 }
-            if (SessionSubMetric.DISTANCE in allowedSubMetrics && sessionDistanceMeters != null) {
+            val sessionDistanceMeters = session.distanceMeters?.takeIf { it.isFinite() && it > 0.0 }
+            if (canWriteDistance && SessionSubMetric.DISTANCE in allowedSubMetrics && sessionDistanceMeters != null) {
                 bundle += DistanceRecord(
                     startTime = start,
                     endTime = end,
@@ -1173,8 +1315,8 @@ class GoogleHealthManager(
                     )
                 )
             }
-            val sessionSteps = session.steps?.takeIf { it > 0L }
-            if (SessionSubMetric.STEPS in allowedSubMetrics && sessionSteps != null) {
+            val sessionSteps = session.steps?.takeIf { it in 1L..1_000_000L }
+            if (canWriteSteps && SessionSubMetric.STEPS in allowedSubMetrics && sessionSteps != null) {
                 bundle += StepsRecord(
                     startTime = start,
                     endTime = end,
@@ -1189,8 +1331,8 @@ class GoogleHealthManager(
                     )
                 )
             }
-            val sessionActiveCaloriesKcal = session.activeCaloriesKcal?.takeIf { it > 0.0 }
-            if (sessionActiveCaloriesKcal != null) {
+            val sessionActiveCaloriesKcal = session.activeCaloriesKcal?.takeIf { it.isFinite() && it > 0.0 }
+            if (canWriteActiveCalories && sessionActiveCaloriesKcal != null) {
                 bundle += ActiveCaloriesBurnedRecord(
                     startTime = start,
                     endTime = end,
@@ -1275,14 +1417,16 @@ class GoogleHealthManager(
             // Read one compact activity window and regroup it locally by day.
             // This keeps all insight cards consistent with the raw records that
             // were just written, avoiding Health Connect aggregate-cache lag.
-            val recentWorkouts = readRecentWorkouts(200)
+            val recentWorkouts = readRecentWorkouts(200, propagateFailure = true)
             if (recentWorkouts.isEmpty()) logWorkoutOriginDiagnosticOnce(client)
             val activityWindow = readDailyActivitySummaries(
                 client = client,
                 daysBack = DASHBOARD_HISTORY_DAYS,
                 workouts = recentWorkouts
             )
-            val displayedWorkouts = enrichDisplayedWorkoutMetrics(
+            val displayedWorkouts = if (isHuaweiBridgeSourceSelected()) {
+                activityWindow.workouts.take(2)
+            } else enrichDisplayedWorkoutMetrics(
                 client = client,
                 workouts = activityWindow.workouts.take(2)
             )
@@ -1408,10 +1552,10 @@ class GoogleHealthManager(
 
             workout.copy(
                 distanceMeters = distanceMeters,
-                activeCaloriesKcal = activeCaloriesKcal ?: workout.activeCaloriesKcal,
+                activeCaloriesKcal = workout.activeCaloriesKcal ?: activeCaloriesKcal,
                 totalCaloriesKcal = totalCaloriesKcal,
-                elevationMeters = elevationMeters ?: workout.elevationMeters,
-                steps = steps ?: workout.steps
+                elevationMeters = workout.elevationMeters ?: elevationMeters,
+                steps = workout.steps ?: steps
             )
         } catch (e: CancellationException) {
             throw e
@@ -1563,6 +1707,10 @@ class GoogleHealthManager(
         val origins = selectedDataOrigins()
 
         val stepsByDay = dates.associateWith { 0L }.toMutableMap()
+        val authoritativeSteps = mutableMapOf<LocalDate, Long>()
+        val workoutStepsByDay = mutableMapOf<LocalDate, Long>()
+        val rawStepDays = mutableSetOf<LocalDate>()
+        val bridgeSource = isHuaweiBridgeSourceSelected()
         val distanceByDay = dates.associateWith { 0.0 }.toMutableMap()
         val caloriesByDay = dates.associateWith { 0.0 }.toMutableMap()
         val elevationByDay = dates.associateWith { 0.0 }.toMutableMap()
@@ -1597,8 +1745,21 @@ class GoogleHealthManager(
             // Huawei daily summation already includes its workout steps.
             // Retain workout records for session readers without adding them twice here.
             val sessionScoped = isHuaweiBridgeSourceSelected() &&
-                record.metadata.clientRecordId.orEmpty().startsWith("bitlut_exercise_steps_")
-            if (!sessionScoped && date in stepsByDay) stepsByDay[date] = (stepsByDay[date] ?: 0L) + record.count
+                BridgeDataRules.isSessionSteps(record.metadata.clientRecordId)
+            if (date in stepsByDay) {
+                when {
+                    bridgeSource && BridgeDataRules.isDailySteps(record.metadata.clientRecordId) -> {
+                        authoritativeSteps[date] = maxOf(authoritativeSteps[date] ?: 0L, record.count)
+                    }
+                    sessionScoped -> {
+                        workoutStepsByDay[date] = (workoutStepsByDay[date] ?: 0L) + record.count
+                    }
+                    else -> {
+                        rawStepDays += date
+                        stepsByDay[date] = (stepsByDay[date] ?: 0L) + record.count
+                    }
+                }
+            }
             val startMs = record.startTime.toEpochMilli()
             val endMs = record.endTime.toEpochMilli()
             displayedWorkouts.forEach { session ->
@@ -1693,7 +1854,9 @@ class GoogleHealthManager(
         val dailyActivity = dates.map { date ->
             DailyActivitySummary(
                 date = date,
-                steps = stepsByDay[date] ?: 0L,
+                steps = authoritativeSteps[date]
+                    ?: if (date in rawStepDays) (stepsByDay[date] ?: 0L)
+                    else (workoutStepsByDay[date] ?: 0L),
                 distanceMeters = distanceByDay[date] ?: 0.0,
                 caloriesKcal = caloriesByDay[date] ?: 0.0,
                 elevationMeters = elevationByDay[date] ?: 0.0,
@@ -1705,6 +1868,7 @@ class GoogleHealthManager(
         }
 
         val enrichedWorkouts = workouts.map { workout ->
+            if (bridgeSource) return@map workout
             val metrics = sessionMetrics[Pair(workout.startTimeMs, workout.endTimeMs)]
             if (metrics == null) {
                 workout
@@ -1779,7 +1943,10 @@ class GoogleHealthManager(
         }
     }
 
-    suspend fun readRecentWorkouts(limit: Int = 5): List<ActivitySessionData> {
+    suspend fun readRecentWorkouts(
+        limit: Int = 5,
+        propagateFailure: Boolean = false
+    ): List<ActivitySessionData> {
         val client = resolveClient() ?: return emptyList()
         return try {
             val start = LocalDate.now().minusDays(30).atStartOfDay(ZoneId.systemDefault()).toInstant()
@@ -1789,7 +1956,7 @@ class GoogleHealthManager(
                 recordType = ExerciseSessionRecord::class,
                 timeRangeFilter = TimeRangeFilter.between(start, end),
                 dataOriginFilter = selectedWorkoutDataOrigins(),
-                pageSize = limit.coerceIn(1, 100)
+                pageSize = limit.coerceIn(1, 200)
             )
                 .let { dropCrossOriginDuplicateSessions(it) }
                 .take(limit)
@@ -1815,7 +1982,8 @@ class GoogleHealthManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLogger.e(TAG, "readRecentWorkouts failed: ${e.message}", e)
+            if (propagateFailure) throw e
+            AppLogger.w(TAG, "readRecentWorkouts failed: ${e.javaClass.simpleName}")
             emptyList()
         }
     }

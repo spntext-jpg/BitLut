@@ -58,8 +58,8 @@
     <string name="import_error_write_failed">Could not write data to Health Connect.</string>
     <string name="import_error_title">Import failed</string>
     <string name="import_retry">Try again</string>
-    <string name="connect_google_title">Google Health Connect</string>
-    <string name="connect_google_button">Connect Google Health</string>
+    <string name="connect_google_title">Android Health Connect</string>
+    <string name="connect_google_button">Connect Health Connect</string>
     <string name="connect_huawei_button">Connect Huawei Health</string>
     <string name="toast_huawei_connected">Huawei Health connected.</string>
     <string name="toast_huawei_failed">Couldn\'t connect to Huawei Health. Check Settings for details.</string>
@@ -75,7 +75,7 @@
     <string name="dashboard_rings_steps">Steps</string>
 <string name="dashboard_edit_layout">Edit dashboard layout</string>
     <string name="dashboard_edit_layout_title">Edit layout</string>
-    <string name="dashboard_edit_layout_body">Show, hide, and reorder the cards on your dashboard. Changes apply right away.</string>
+    <string name="dashboard_edit_layout_body">Steps and nutrition stay at the top. Show, hide or reorder the remaining cards. Changes are saved automatically.</string>
     <string name="dashboard_back">Back</string>
     <string name="dashboard_move_up">Move card up</string>
     <string name="dashboard_move_down">Move card down</string>
@@ -138,8 +138,8 @@
     <string name="greeting_morning">Good morning</string>
     <string name="greeting_afternoon">Good afternoon</string>
     <string name="greeting_evening">Good evening</string>
-    <string name="huawei_pending_approval_title">Waiting for Huawei\'s approval</string>
-    <string name="huawei_pending_approval_body">This isn\'t a bug. Huawei reviews every app\'s data access request before it can start syncing — this can take a few days. BitLut will start working automatically the moment it\'s approved, with nothing for you to do in the meantime.</string>
+    <string name="huawei_pending_approval_title">Huawei Health access unavailable</string>
+    <string name="huawei_pending_approval_body">Huawei returned error 50005. Reconnect Huawei Health. If the error persists, the app configuration, approved scopes and release certificate need verification.</string>
     <string name="huawei_reason_privacy_not_accepted_title">Accept Huawei Health\'s privacy terms</string>
     <string name="huawei_reason_privacy_not_accepted_body">Open Huawei Health, accept its privacy terms, then try connecting again.</string>
     <string name="huawei_reason_cert_mismatch_title">Certificate configuration issue</string>
@@ -296,7 +296,7 @@
     <string name="export_check_count">%1$d workouts found in Health Connect.</string>
     <string name="export_check_count_more">At least %1$d workouts found in Health Connect.</string>
     <string name="export_check_latest">Latest workout: %1$s</string>
-    <string name="export_check_reader_note">This checks local BitLut records, not Google Health cloud or corporate import. The copied report includes the installed app certificate fingerprint, not a record signature.</string>
+    <string name="export_check_reader_note">Health Connect identifies BitLut as the writer. The APK certificate identifies the app, not individual measurements. Other apps apply their own import policies.</string>
     <string name="nutrition_open_log">Open food log</string>
     <string name="nutrition_energy_format">%1$s kcal</string>
     <string name="nutrition_grams_format">%1$s g</string>
@@ -311,7 +311,7 @@
     <string name="nutrition_undo">Undo</string>
     <string name="nutrition_set_goal">Daily calorie target</string>
     <string name="nutrition_goal_hint">Optional: enter your own daily target. Leave empty to turn it off. BitLut does not prescribe a target.</string>
-    <string name="nutrition_reference_note">200 USDA reference foods and 24 editable meal examples. Use edible weights. Preparation and brands vary.</string>
+    <string name="nutrition_reference_note">200 USDA reference foods and 126 editable meal examples. Ingredient weights are estimates. Adjust them for your recipe and portion.</string>
     <string name="nutrition_tap_edit">Tap to edit</string>
     <string name="nutrition_edit_food">Edit food</string>
     <string name="nutrition_catalog">Find food</string>
@@ -320,7 +320,7 @@
     <string name="nutrition_weight">Edible portion weight, g</string>
     <string name="nutrition_weight_optional">Portion weight, g (optional)</string>
     <string name="nutrition_change_food">Choose a different food</string>
-    <string name="nutrition_search">Search foods and simple meals</string>
+    <string name="nutrition_search">Find a food or recipe</string>
     <string name="nutrition_catalog_error">Food reference data could not be loaded. You can use a custom entry.</string>
     <string name="nutrition_retry">Try again</string>
     <string name="nutrition_no_results">No match. Try another name or use a custom entry.</string>
@@ -346,7 +346,7 @@
     <string name="nutrition_hide_ingredients">Close ingredient search</string>
     <string name="nutrition_search_ingredients">Find a food or dish</string>
     <string name="nutrition_ingredients">Ingredients</string>
-    <string name="nutrition_recipe_presets">Simple meals</string>
+    <string name="nutrition_recipe_presets">Meals and recipes</string>
     <string name="nutrition_recipe_example">Example portions; adjust ingredients to what you ate.</string>
     <string name="nutrition_recipe_total">%1$s g · %2$s kcal</string>
     <string name="nutrition_loading_catalog">Loading food catalog…</string>
@@ -364,4 +364,16 @@
     <string name="export_probe_metadata">Matching source: %1$d · Stable IDs: %2$d · Device metadata: %3$d</string>
     <string name="export_probe_interrupted">Provider check interrupted. Remaining categories were not read.</string>
     <string name="export_copy_report">Copy diagnostic report</string>
+
+    <!-- BITLUT_HEALTH_RECOVERY_V3 -->
+    <string name="bitlut_meal_saved">Saved to your food log · %1$s</string>
+    <string name="bitlut_food_journal">Food journal</string>
+    <string name="bitlut_all_recipes">Show all meals (%1$d)</string>
+    <string name="bitlut_less_recipes">Show fewer meals</string>
+    <string name="bitlut_source_read_only">Google Health is selected. This mode reads activity but does not export Huawei workouts. Select Huawei Health to enable export.</string>
+    <string name="bitlut_missing_writes">Missing Health Connect write permissions: %1$s. Other authorized categories can still sync.</string>
+    <string name="bitlut_local_workouts_present">BitLut workouts are present in Health Connect. If another app cannot see them, check its reading permissions, supported sources and activity priority.</string>
+    <string name="bitlut_local_workouts_empty">No BitLut workouts found in this time window. Check Huawei authorization, the workout date and the exercise write permission.</string>
+    <string name="bitlut_recording_methods">Automatic: %1$d · User-started: %2$d</string>
+    <string name="bitlut_sync_not_confirmed">Full sync was not confirmed. Check the source, permissions and export diagnostics in Settings.</string>
 </resources>

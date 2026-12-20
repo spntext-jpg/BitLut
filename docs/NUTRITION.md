@@ -1,12 +1,20 @@
 # Offline nutrition calculator
 
+
+<!-- BITLUT_HEALTH_RECOVERY_V3 -->
+
+## Health recovery V3
+
+The current offline catalog provides 126 editable recipes using 200 existing USDA reference foods. Syrniki variants are approximate oat-based recipes using available reference preparations, not independently measured finished foods. All recipe weights can be edited; cooked yield and preparation may change the per-100-gram composition. Dashboard saves are serialized, verified after encoding and committed before confirmation. No nutrition data is exported.
+
+
 Updated: 2026-12-05.
 
 ## Product behavior
 
-Composite meals: search for a preset (e.g. rice with chicken, oatmeal with banana, Greek-style salad) or build a meal from scratch. Add/remove up to 30 distinct catalog ingredients, enter edible grams and name the meal; repeated ingredients use one combined quantity. The summed calories and macros update immediately. Saving creates one journal entry with ingredient snapshots, not one entry per ingredient. Editing a saved ingredient scales its original snapshot, preserving its reference composition. The 24 presets specify example weights only, not laboratory measurements or recommended servings. No new independent USDA IDs are claimed. Limits remain 5000 g and 9999 kcal per saved meal.
+Composite meals: search for a preset (e.g. rice with chicken, oatmeal with banana, Greek-style salad) or build a meal from scratch. Add/remove up to 30 distinct catalog ingredients, enter edible grams and name the meal; repeated ingredients use one combined quantity. The summed calories and macros update immediately. Saving creates one journal entry with ingredient snapshots, not one entry per ingredient. Editing a saved ingredient scales its original snapshot, preserving its reference composition. The 126 presets specify example weights only, not laboratory measurements or recommended servings. No new independent USDA IDs are claimed. Limits remain 5000 g and 9999 kcal per saved meal.
 
-Nutrition searches 200 curated reference foods/dishes and 24 editable meal examples in English or Russian. The selection spans fruit, vegetables, cooked/dry grains, legumes, meat, fish, dairy, eggs, nuts/oils, prepared meals, snacks and drinks. It is a starter selection rather than a statistically verified worldwide top-200 ranking. Preparation labels distinguish raw, cooked, fried, salted and packaged reference foods. Each selected item previews energy and protein/fat/carbohydrates for an entered gram weight before logging.
+Nutrition searches 200 curated reference foods/dishes and 126 editable meal examples in English or Russian. The selection spans fruit, vegetables, cooked/dry grains, legumes, meat, fish, dairy, eggs, nuts/oils, prepared meals, snacks and drinks. It is a starter selection rather than a statistically verified worldwide top-200 ranking. Preparation labels distinguish raw, cooked, fried, salted and packaged reference foods. Each selected item previews energy and protein/fat/carbohydrates for an entered gram weight before logging.
 
 Calculation is `reference nutrient per 100 g × edible grams / 100`. Values retain their decimal precision in storage; display alone rounds to the locale’s readable precision. Use the weight of the named preparation: dry rice and cooked rice are different items, and grams are not silently treated as milliliters or an unspecified serving. Zero-energy foods such as water are valid entries.
 
@@ -34,6 +42,6 @@ All user nutrition data remain on-device, separate from Huawei and Health Connec
 
 ## Tests and limits
 
-Unit regressions cover all 24 preset compositions, ingredient rescaling, total validation, recipe round-trips, 200 unique IDs, banana portion arithmetic, multilingual search, zero-energy water, legacy migration, decimal round-tripping, incomplete macros/day filtering and invalid/corrupt input. Device checks cover keyboard, recreation, large fonts, dark/light mode, midnight/time-zone rollover and immediate Today updates.
+Unit regressions cover all 126 preset compositions, ingredient rescaling, total validation, recipe round-trips, 200 unique IDs, banana portion arithmetic, multilingual search, zero-energy water, legacy migration, decimal round-tripping, incomplete macros/day filtering and invalid/corrupt input. Device checks cover keyboard, recreation, large fonts, dark/light mode, midnight/time-zone rollover and immediate Today updates.
 
 Storage remains a small local JSON journal. If multi-year usage makes rewriting the list expensive, profile and introduce a transactional local database with a tested non-destructive migration; do not silently truncate history.

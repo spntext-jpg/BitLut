@@ -1,5 +1,7 @@
 package com.openhealth.sync.data
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Intent
 
 /**
@@ -31,11 +33,16 @@ data class ExportDiagnostic(
     val signerSha256: List<String> = emptyList(),
     val backgroundRead: Boolean = false,
     val newestWorkoutEnd: Long? = null,
-    val interrupted: Boolean = false
+    val interrupted: Boolean = false,
+    val missingWritePermissions: List<String> = emptyList(),
+    val selectedSource: String = ""
 ) {
     /** No individual record IDs, values, titles or private keys are included. */
     fun report(): String = buildString {
         appendLine("BitLut Health Connect export diagnostic")
+        appendLine("selectedSource=$selectedSource")
+        appendLine("missingWritePermissions=${missingWritePermissions.joinToString().ifEmpty { "none" }}")
+        appendLine("Writer identity is assigned by Android Health Connect.")
         appendLine("available=$available; origin=$origin; backgroundRead=$backgroundRead; interrupted=$interrupted")
         if (windowStart > 0) appendLine("window=${java.time.Instant.ofEpochMilli(windowStart)} .. ${java.time.Instant.ofEpochMilli(windowEnd)}")
         appendLine("installed APK signer SHA-256=${signerSha256.joinToString(",").ifEmpty { "unavailable" }}")
@@ -136,7 +143,8 @@ interface HuaweiHealthReader {
  */
 data class WriteSnapshotResult(
     val succeededCategories: Set<String>,
-    val failedCategories: Set<String>
+    val failedCategories: Set<String>,
+    val deniedCategories: Set<String> = emptySet()
 ) {
     val allSucceeded: Boolean get() = failedCategories.isEmpty()
     val anySucceeded: Boolean get() = succeededCategories.isNotEmpty()

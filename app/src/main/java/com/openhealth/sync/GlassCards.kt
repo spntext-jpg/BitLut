@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
@@ -37,12 +39,12 @@ internal fun SoftCard(
         RoundedCornerShape(if (hero) AugustRadius.Hero else AugustRadius.Card)
     }
     val background = palette.card
-    val shadowElevation = if (hero) 2.dp else 0.dp
+    val shadowElevation = if (hero) 3.dp else 1.dp
     val shadowColor = if (hero) AugustElevation.HeroShadowColor else AugustElevation.CardShadowColor
     val shadowAlpha = if (hero) AugustElevation.HeroShadowAlpha else AugustElevation.CardShadowAlpha
 
     Column(
-        modifier = modifier
+        modifier = modifier.bitLutNeoGlass()
             .shadow(
                 elevation = shadowElevation,
                 shape = shape,
@@ -51,8 +53,8 @@ internal fun SoftCard(
             )
             .clip(shape)
             .background(background)
-            .border(1.dp, palette.stroke.copy(alpha = 0.45f), shape)
-            .padding(AugustSpace.s16),
+            .border(0.5.dp, palette.stroke.copy(alpha = if (palette.dark) 0.16f else 0.07f), shape)
+            .padding(if (hero) AugustSpace.s20 else AugustSpace.s16),
         content = content
     )
 }

@@ -1,5 +1,7 @@
 package com.openhealth.sync.data.worker
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Context
 import android.content.SharedPreferences
 import com.openhealth.sync.data.remote.HuaweiConfig
@@ -207,6 +209,8 @@ object SyncRetryPolicy {
 sealed class SyncAttemptOutcome {
     data object Success : SyncAttemptOutcome()
     data object GracefulNoop : SyncAttemptOutcome()
+    data object PartialPermission : SyncAttemptOutcome()
+    data object EmptySource : SyncAttemptOutcome()
     /** [dependency] identifies which side caused the failure, so the caller can
      *  charge it to the correct per-dependency circuit breaker. */
     data class RetryableFailure(

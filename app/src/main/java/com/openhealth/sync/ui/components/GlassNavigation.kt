@@ -1,4 +1,6 @@
 package com.openhealth.sync
+
+// BITLUT_HEALTH_RECOVERY_V3
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.animation.animateColorAsState
@@ -84,7 +86,7 @@ internal fun AugustBottomNav(
 ) {
     var secretTapCount by remember { mutableIntStateOf(0) }
     var lastSecretTapAtMs by remember { mutableLongStateOf(0L) }
-    val shellShape = remember { RoundedCornerShape(30.dp) }
+    val shellShape = remember { RoundedCornerShape(32.dp) }
 
     fun onSettingsTabTapped() {
         val now = System.currentTimeMillis()
@@ -97,7 +99,7 @@ internal fun AugustBottomNav(
     }
 
     Box(
-        modifier = Modifier
+        modifier = Modifier.bitLutNeoGlass(navigation = true)
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = NAV_BAR_OUTER_HORIZONTAL_MARGIN, vertical = NAV_BAR_OUTER_VERTICAL_MARGIN),
@@ -218,7 +220,7 @@ private fun AugustDestination(
                 rotationZ = pressTilt
             }
             .clip(shape)
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.11f) else Color.Transparent)
             .border(
                 width = if (focused) 2.dp else 0.dp,
                 color = if (focused) AugustColor.Purple else Color.Transparent,
@@ -240,8 +242,13 @@ private fun AugustDestination(
         Text(
             text = label,
             color = contentColor,
-            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 10.sp,
+                maxFontSize = 12.sp,
+                stepSize = 0.5.sp
+            ),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2,
             softWrap = true,
             overflow = TextOverflow.Ellipsis

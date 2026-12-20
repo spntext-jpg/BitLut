@@ -1,5 +1,7 @@
 package com.openhealth.sync
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import com.openhealth.sync.config.*
 import com.openhealth.sync.data.FoodCatalog
 import com.openhealth.sync.util.ProviderFailurePolicy
@@ -30,8 +32,8 @@ class RecoveryAndNutritionTest {
     }
 
     @Test fun bilingualSearchUsesAllTokensAndNormalizesYo() {
-        assertTrue(FoodCatalog.search(foods(), "куриная грудка", Locale("ru")).any { it.nameEn == "Chicken breast, roasted" })
-        assertTrue(FoodCatalog.search(foods(), "ЗЕЛЕНЫЙ ГОРОШЕК", Locale("ru")).isNotEmpty())
+        assertTrue(FoodCatalog.search(foods(), "куриная грудка", Locale.forLanguageTag("ru")).any { it.nameEn == "Chicken breast, roasted" })
+        assertTrue(FoodCatalog.search(foods(), "ЗЕЛЕНЫЙ ГОРОШЕК", Locale.forLanguageTag("ru")).isNotEmpty())
         assertTrue(FoodCatalog.search(foods(), "rice cooked", Locale.ENGLISH).isNotEmpty())
         assertTrue(FoodCatalog.search(foods(), "no-such-food-123456", Locale.ENGLISH).isEmpty())
     }
@@ -96,8 +98,8 @@ class RecoveryAndNutritionTest {
     @Test fun allMealPresetsUseExistingReferenceFoodsAndValidPortions() {
         val catalog = foods().associateBy { it.id }
         val presets = com.openhealth.sync.data.MealRecipeCatalog.presets
-        assertEquals(24, presets.size)
-        assertEquals(24, presets.map { it.id }.distinct().size)
+        assertEquals(126, presets.size)
+        assertEquals(126, presets.map { it.id }.distinct().size)
         presets.forEach { preset ->
             val ingredients = preset.ingredients.map { (id, grams) ->
                 val food = requireNotNull(catalog[id])

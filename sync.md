@@ -1,5 +1,13 @@
 # BitLut Sync Architecture
 
+
+<!-- BITLUT_HEALTH_RECOVERY_V3 -->
+
+## Health recovery V3
+
+Archive import recognizes ZIP file signatures and explicit timestamp units. Workout classification precedes metric classification. Duplicate sessions prefer a richer unmodified source record. Live read interruptions preserve the sync cursor. Archive and worker writes share a mutex; write grants are evaluated per category. Denied categories are reported separately from transport failures. The dashboard prefers authoritative Huawei daily steps and does not distribute daily step totals across workouts. Health Connect assigns the actual writer origin com.openhealth.sync. No Apple identity, record attestation or verified-device claim is generated. Reader-side source policy, grants, cloud transport and overlapping continuous/session records still require correlated device testing.
+
+
 Status: updated 2026-11-18. Read the current recovery section below first. Sections 1–9 retain the detailed September/October architecture history; any older version numbers or per-session call counts there are superseded by the current section. Earlier successful corporate imports are historical evidence, not proof that the present corporate-reader regression is fixed.
 
 ## Current recovery — November 2026
@@ -16,7 +24,7 @@ The corporate app’s code and correlated logs were not supplied. React Native a
 
 ## Nutrition isolation
 
-`FoodCatalog` and `NutritionJournalPrefs` are independent of this pipeline. The 200 reference foods, 24 composite presets, ingredient snapshots, user portions, calories, macros and target never enter `writeSnapshot`, Huawei scopes, Health Connect permissions or activity caches. The Today food card subscribes to the same private journal as Nutrition. See `docs/NUTRITION.md`.
+`FoodCatalog` and `NutritionJournalPrefs` are independent of this pipeline. The 200 reference foods, 126 composite presets, ingredient snapshots, user portions, calories, macros and target never enter `writeSnapshot`, Huawei scopes, Health Connect permissions or activity caches. The Today food card subscribes to the same private journal as Nutrition. See `docs/NUTRITION.md`.
 
 ## Historical architecture reference
 

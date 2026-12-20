@@ -1,12 +1,20 @@
 # BitLut session handoff
 
+
+<!-- BITLUT_HEALTH_RECOVERY_V3 -->
+
+## Health recovery V3
+
+Recovery V3: verify archive ZIP/JSON ingestion, partial write grants, provider interruption, reliable dashboard meal persistence across rotation and restart, system Back, pinned card order, EN/RU recipe search and theme accessibility. Use Settings → Health Connect export check on a signed release, then compare the same time window in the destination app. Local read-back is not proof of third-party ingestion. No release or physical-device acceptance is claimed.
+
+
 Updated: 2026-12-05. Read `agents.md`, `context.md`, `design.md` and the current section of `sync.md` first.
 
 ## Current patch (December 5, 2026)
 
 - Today: localized seven-day selector, date-specific meal editor and cached activity/workout history; current all-time record/trend cards retain their ordering and visibility. Recent-workout cache now keeps the already-read bounded history, enriching only the newest two as before. Historical metrics may be missing and are not invented. Layout preferences are retained.
 - Single elastic Material pull-to-sync, static header sync button, content displacement held during actual sync and dashboard read. Theme-aware dock/rail, 18 dp cards and 16 dp controls keep the August brand.
-- 24 editable composite meal presets from the existing 200 USDA reference foods, up to 30 distinct ingredients, gram scaling and one journal entry with nutrient snapshots. No new health permissions or cloud storage.
+- 126 editable composite meal presets from the existing 200 USDA reference foods, up to 30 distinct ingredients, gram scaling and one journal entry with nutrient snapshots. No new health permissions or cloud storage.
 - Six-category export diagnostic: fixed 7-day UTC interval, up to 100 records per type, permission/availability/truncation, source and metadata counts, installed APK signer fingerprint. Copy report is local and cannot prove corporate ingestion. See `docs/HEALTH_CONNECT_RECOVERY.md` for transport and reader acceptance.
 - Verification: this patch must pass static checks, `checkDebugAarMetadata`, `compileDebugKotlin` and `testDebugUnitTest` in Codespaces before a normal commit/push. No Android SDK/device build was run in the authoring environment. CI full lint/APK, physical rendering and corporate import are not established. Do not treat the November results below as December test results.
 
@@ -31,3 +39,17 @@ AAR metadata and Kotlin compilation passed on the final JDK 17 / API 37.0 lane, 
 - Verify live theme changes, both modes, Russian text, narrow phones, large fonts, keyboard, rail and midnight rollover on a real device. No screenshot/device validation is claimed by source inspection.
 - Review AppGallery declarations for the expanded local nutrition journal and optional background health reading before the next store release. Do not add biometrics or change Huawei scopes as part of that review.
 - Huawei scaling/calorie-scope console tasks remain in `docs/SCALING_ROADMAP.md`.
+
+## Production candidate V4
+
+- Shared NeoGlass card treatment with pointer hover.
+- Finite screen entrance transitions.
+- Preserve dashboard steps-first and nutrition-second ordering.
+- Preserve Health Recovery V3 permissions, stable record identity,
+  truthful Health Connect origin and nutrition journal storage.
+- Do not switch to built-in Kotlin as part of a visual release.
+- Keep Huawei AGConnect and Health Connect dependencies pinned pending
+  an independently verified compatibility migration.
+- Release assembly and lint remain CI responsibilities.
+- Production device validation is recorded in
+  `docs/PRODUCTION_CHECKLIST.md`.

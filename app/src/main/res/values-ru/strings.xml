@@ -58,8 +58,8 @@
     <string name="import_error_write_failed">Не удалось записать данные в Health Connect.</string>
     <string name="import_error_title">Ошибка импорта</string>
     <string name="import_retry">Повторить</string>
-    <string name="connect_google_title">Google Health Connect</string>
-    <string name="connect_google_button">Подключить Google Health</string>
+    <string name="connect_google_title">Android Health Connect</string>
+    <string name="connect_google_button">Подключить Health Connect</string>
     <string name="connect_huawei_button">Подключить Huawei Health</string>
     <string name="toast_huawei_connected">Huawei Health подключён.</string>
     <string name="toast_huawei_failed">Не удалось подключиться к Huawei Health. Подробности в настройках.</string>
@@ -75,7 +75,7 @@
     <string name="dashboard_rings_steps">Шаги</string>
 <string name="dashboard_edit_layout">Редактировать главный экран</string>
     <string name="dashboard_edit_layout_title">Редактирование экрана</string>
-    <string name="dashboard_edit_layout_body">Показывай, скрывай и меняй местами карточки на главном экране. Изменения применяются сразу.</string>
+    <string name="dashboard_edit_layout_body">Шаги и дневник питания закреплены сверху. Остальные карточки можно скрывать и перемещать. Изменения сохраняются автоматически.</string>
     <string name="dashboard_back">Назад</string>
     <string name="dashboard_move_up">Переместить карточку выше</string>
     <string name="dashboard_move_down">Переместить карточку ниже</string>
@@ -138,8 +138,8 @@
     <string name="greeting_morning">Доброе утро</string>
     <string name="greeting_afternoon">Добрый день</string>
     <string name="greeting_evening">Добрый вечер</string>
-    <string name="huawei_pending_approval_title">Ждём подтверждения от Huawei</string>
-    <string name="huawei_pending_approval_body">Это не ошибка. Huawei проверяет запрос на доступ к данным у каждого приложения, прежде чем синхронизация сможет заработать — это может занять несколько дней. BitLut заработает автоматически, как только заявка будет одобрена, делать ничего не нужно.</string>
+    <string name="huawei_pending_approval_title">Нет доступа к Huawei Health</string>
+    <string name="huawei_pending_approval_body">Huawei вернул ошибку 50005. Подключите Huawei Health повторно. Если ошибка сохраняется, требуется проверка конфигурации приложения, разрешённых категорий и сертификата релиза.</string>
     <string name="huawei_reason_privacy_not_accepted_title">Примите условия конфиденциальности Huawei Health</string>
     <string name="huawei_reason_privacy_not_accepted_body">Откройте Huawei Health, примите условия конфиденциальности, затем попробуйте подключиться снова.</string>
     <string name="huawei_reason_cert_mismatch_title">Проблема с сертификатом</string>
@@ -296,7 +296,7 @@
     <string name="export_check_count">Тренировок в Health Connect: %1$d.</string>
     <string name="export_check_count_more">Тренировок в Health Connect: не менее %1$d.</string>
     <string name="export_check_latest">Последняя тренировка: %1$s</string>
-    <string name="export_check_reader_note">Проверяются локальные записи BitLut, а не облако Google Health или импорт корпоративным приложением. Отчёт содержит отпечаток сертификата приложения, а не подпись записи.</string>
+    <string name="export_check_reader_note">Health Connect указывает BitLut как приложение, записавшее данные. Сертификат APK подтверждает приложение, а не отдельные измерения. Другие приложения используют собственные правила импорта.</string>
     <string name="nutrition_open_log">Открыть дневник питания</string>
     <string name="nutrition_energy_format">%1$s ккал</string>
     <string name="nutrition_grams_format">%1$s г</string>
@@ -311,7 +311,7 @@
     <string name="nutrition_undo">Отменить</string>
     <string name="nutrition_set_goal">Дневная цель калорий</string>
     <string name="nutrition_goal_hint">Необязательно: укажите свою дневную цель. Оставьте поле пустым, чтобы отключить её. BitLut не назначает норму калорий.</string>
-    <string name="nutrition_reference_note">200 продуктов из справочника USDA и 24 редактируемых примера блюд. Указывайте вес съедобной части. Состав зависит от приготовления и производителя.</string>
+    <string name="nutrition_reference_note">200 продуктов USDA и 126 редактируемых примеров блюд. Вес ингредиентов примерный. Уточните состав и размер своей порции.</string>
     <string name="nutrition_tap_edit">Нажмите для изменения</string>
     <string name="nutrition_edit_food">Изменить запись</string>
     <string name="nutrition_catalog">Найти продукт</string>
@@ -320,7 +320,7 @@
     <string name="nutrition_weight">Вес съедобной части, г</string>
     <string name="nutrition_weight_optional">Вес порции, г (необязательно)</string>
     <string name="nutrition_change_food">Выбрать другой продукт</string>
-    <string name="nutrition_search">Поиск продуктов и простых блюд</string>
+    <string name="nutrition_search">Найти продукт или блюдо</string>
     <string name="nutrition_catalog_error">Не удалось загрузить справочник. Можно добавить запись вручную.</string>
     <string name="nutrition_retry">Повторить</string>
     <string name="nutrition_no_results">Ничего не найдено. Попробуйте другое название или добавьте запись вручную.</string>
@@ -346,7 +346,7 @@
     <string name="nutrition_hide_ingredients">Закрыть поиск ингредиентов</string>
     <string name="nutrition_search_ingredients">Найти продукт или блюдо</string>
     <string name="nutrition_ingredients">Ингредиенты</string>
-    <string name="nutrition_recipe_presets">Простые блюда</string>
+    <string name="nutrition_recipe_presets">Блюда и рецепты</string>
     <string name="nutrition_recipe_example">Пример порции: укажите продукты и вес, которые соответствуют вашему блюду.</string>
     <string name="nutrition_recipe_total">%1$s г · %2$s ккал</string>
     <string name="nutrition_loading_catalog">Загрузка каталога продуктов…</string>
@@ -364,4 +364,16 @@
     <string name="export_probe_metadata">Источник совпадает: %1$d · Стабильные ID: %2$d · Данные устройства: %3$d</string>
     <string name="export_probe_interrupted">Проверка прервана. Остальные категории не прочитаны.</string>
     <string name="export_copy_report">Скопировать отчёт диагностики</string>
+
+    <!-- BITLUT_HEALTH_RECOVERY_V3 -->
+    <string name="bitlut_meal_saved">Сохранено в дневнике питания · %1$s</string>
+    <string name="bitlut_food_journal">Дневник питания</string>
+    <string name="bitlut_all_recipes">Показать все блюда (%1$d)</string>
+    <string name="bitlut_less_recipes">Свернуть список блюд</string>
+    <string name="bitlut_source_read_only">Выбран Google Health. В этом режиме приложение читает активность, но не экспортирует тренировки Huawei. Для экспорта выберите Huawei Health.</string>
+    <string name="bitlut_missing_writes">Нет разрешений Health Connect на запись: %1$s. Остальные разрешённые категории могут синхронизироваться.</string>
+    <string name="bitlut_local_workouts_present">Тренировки BitLut найдены в Health Connect. Если другое приложение их не видит, проверьте его разрешения на чтение, поддерживаемые источники и приоритет активности.</string>
+    <string name="bitlut_local_workouts_empty">За этот период тренировки BitLut не найдены. Проверьте авторизацию Huawei, дату тренировки и разрешение на запись тренировок.</string>
+    <string name="bitlut_recording_methods">Автоматические: %1$d · Запущенные пользователем: %2$d</string>
+    <string name="bitlut_sync_not_confirmed">Полная синхронизация не подтверждена. Проверьте источник, разрешения и диагностику экспорта в настройках.</string>
 </resources>

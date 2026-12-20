@@ -1,4 +1,6 @@
 package com.openhealth.sync.data
+
+// BITLUT_HEALTH_RECOVERY_V3
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +45,8 @@ data class HuaweiHealthSnapshot(
     val floors: List<FloorsData> = emptyList(),
     val elevations: List<ElevationData> = emptyList(),
     val activeCalories: List<ActiveCaloriesData> = emptyList(),
-    val activities: List<ActivitySessionData> = emptyList()
+    val activities: List<ActivitySessionData> = emptyList(),
+    val incompleteReads: Set<String> = emptySet()
 ) {
     val isEmpty: Boolean
         get() = steps.isEmpty() &&
@@ -267,19 +270,33 @@ class HuaweiHealthManager(
             var anySucceeded = false
             var anyScopeDenied = false
             val deniedCategories = mutableListOf<String>()
+            val transientFailures = linkedSetOf<String>()
 
             suspend fun <T> readCategory(label: String, block: suspend () -> List<T>): List<T> {
                 return try {
                     val result = block()
                     anySucceeded = true
                     result
-                } catch (e: SecurityException) {
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: SecurityException) {
                     anyScopeDenied = true
                     deniedCategories.add(label)
-                    AppLogger.w(
-                        TAG,
-                        "Huawei $label is not yet authorized for this account/app (50005) -- skipping just this category, not the whole sync."
-                    )
+                    AppLogger.w(TAG, "Huawei category authorization unavailable: $label")
+                    emptyList()
+                } catch (error: Exception) {
+                    val scopeDenied = generateSequence<Throwable>(error) { it.cause }
+                        .take(8)
+                        .any { it.message?.contains("50005") == true }
+
+                    if (scopeDenied) {
+                        anyScopeDenied = true
+                        deniedCategories.add(label)
+                        AppLogger.w(TAG, "Huawei category scope unavailable: $label")
+                    } else {
+                        transientFailures += label
+                        AppLogger.w(TAG, "Huawei category read interrupted: $label (${error.javaClass.simpleName})")
+                    }
                     emptyList()
                 }
             }
@@ -291,7 +308,7 @@ class HuaweiHealthManager(
             val activeCalories = readCategory("activeCalories") { readActiveCalories(startTimeMs, endTimeMs) }
             val activities = readCategory("activitySessions") { readActivitySessions(activityStartTimeMs, endTimeMs) }
 
-            if (anyScopeDenied && !anySucceeded) {
+            if (anyScopeDenied && !anySucceeded && transientFailures.isEmpty()) {
                 // Every category was scope-denied -- genuinely not authorized
                 // at all yet, not a partial rollout. Re-throw so SyncWorker's
                 // existing SecurityException/50005 handling fires exactly as
@@ -307,7 +324,8 @@ class HuaweiHealthManager(
                 floors = floors,
                 elevations = elevations,
                 activeCalories = activeCalories,
-                activities = activities
+                activities = activities,
+                incompleteReads = transientFailures.toSet()
             )
 
             if (anyScopeDenied) {
@@ -438,13 +456,17 @@ class HuaweiHealthManager(
             // Do not fall back to raw deltas here: mixing an incomplete delta
             // view with daily totals would recreate the dashboard mismatch.
             // Preserve the last correct Health Connect total and retry later.
-            AppLogger.e(TAG, "Huawei daily step summation failed; preserving previous totals: ${e.message}", e)
-            return emptyList()
+            AppLogger.w(TAG, "Huawei daily steps unavailable: ${e.javaClass.simpleName}")
+            throw e
         }
 
         val totalsByDay = linkedMapOf<LocalDate, Long>()
         for (point in sampleSet.samplePoints) {
-            val count = point.firstNumericValue(stepFields)?.toLong() ?: continue
+            val numericCount = point.firstNumericValue(stepFields) ?: continue
+            if (!numericCount.isFinite() || numericCount <= 0.0 ||
+                numericCount > 1_000_000.0 || numericCount % 1.0 != 0.0
+            ) continue
+            val count = numericCount.toLong()
             val pointStart = point.getStartTime(TimeUnit.MILLISECONDS)
             if (count <= 0L || pointStart <= 0L) continue
 
@@ -688,12 +710,10 @@ class HuaweiHealthManager(
             val summary = readActivityRecordSummary(record)
             val recordDistanceMeters = summary.distanceMeters
                 ?: readActivityRecordDistance(reply, record, distanceDetailFields)
-            AppLogger.i(
+            AppLogger.d(
                 TAG,
-                "Huawei activity mapped: type=${rawType ?: "unknown"} name=${rawName ?: "-"} canonical=$canonicalType " +
-                    "start=$start end=$end distanceMeters=${recordDistanceMeters ?: "missing"} " +
-                    "totalCaloriesKcal=${summary.totalCaloriesKcal ?: "missing"} " +
-                    "elevationMeters=${summary.elevationMeters ?: "missing"} steps=${summary.steps ?: "missing"}"
+                "Huawei workout mapped: distance=${recordDistanceMeters != null}, " +
+                    "steps=${summary.steps != null}, calories=${summary.totalCaloriesKcal != null}"
             )
 
             ActivitySessionData(
@@ -706,7 +726,7 @@ class HuaweiHealthManager(
                 elevationMeters = summary.elevationMeters,
                 steps = summary.steps
             )
-        }.distinctBy { Pair(it.startTimeMs, it.endTimeMs) }
+        }.let(BridgeDataRules::preferRichSessions)
     }
 
     /**
@@ -765,11 +785,8 @@ class HuaweiHealthManager(
                 val numeric = try { point.getFieldValue(field).toNumericDouble() } catch (_: Exception) { null }
                 numeric?.let { field.name.lowercase(Locale.ROOT) to it }
             }
-            val positiveValues = values.filter { it.second > 0.0 }
-            AppLogger.d(
-                TAG,
-                "Huawei activity summary point: type=$typeName fields=$values"
-            )
+            val positiveValues = values.filter { it.second.isFinite() && it.second > 0.0 }
+            AppLogger.d(TAG, "Huawei activity summary: type=$typeName fields=${values.size}")
 
             // Sprint 2026-08-29: Huawei's per-activity dataSummary can split
             // one metric across multiple SamplePoints of the same DataType
@@ -871,7 +888,10 @@ class HuaweiHealthManager(
 
         sampleSets.forEach { sampleSet ->
             sampleSet.samplePoints.forEach { point ->
-                val value = point.firstNumericValue(distanceFields)
+                val pointType = point.dataType.name.lowercase(Locale.ROOT)
+                val value = if ("distance" in pointType) {
+                    point.firstNumericValue(distanceFields)?.takeIf { it.isFinite() }
+                } else null
                 if (value != null && value > 0.0) {
                     totalMeters += value
                     matchedAny = true
@@ -879,7 +899,7 @@ class HuaweiHealthManager(
             }
         }
 
-        return totalMeters.takeIf { matchedAny && it > 0.0 }
+        return totalMeters.takeIf { matchedAny && it.isFinite() && it > 0.0 }
     }
 
     private fun activityRecordTime(record: Any, methodName: String): Long? =
@@ -928,7 +948,7 @@ class HuaweiHealthManager(
                 val end = point.getEndTime(TimeUnit.MILLISECONDS)
                 val value = point.firstNumericValue(fields)
 
-                if (value != null && value > 0.0 && start < end) {
+                if (value != null && value.isFinite() && value > 0.0 && start > 0L && start < end) {
                     HuaweiMetricSample(start, end, value)
                 } else {
                     null
@@ -948,7 +968,7 @@ class HuaweiHealthManager(
             .build()
 
         return try {
-            val reply = dataController.read(options).awaitTask()
+            val reply = retryOnConnectionRace { dataController.read(options).awaitTask() }
             val points = reply.sampleSets.flatMap { it.samplePoints }
             AppLogger.i(TAG, "Huawei $label read: ${points.size} points")
             points
@@ -961,8 +981,8 @@ class HuaweiHealthManager(
             AppLogger.e(TAG, "Huawei $label read denied. Missing approved scope or user authorization.", e)
             throw e
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Huawei $label read skipped: ${e.message}")
-            emptyList()
+            AppLogger.w(TAG, "Huawei $label read failed: ${e.javaClass.simpleName}")
+            throw e
         }
     }
 
@@ -1060,7 +1080,7 @@ class HuaweiHealthManager(
             }
 
             val numeric = raw.toNumericDouble()
-            if (numeric != null) return numeric
+            if (numeric != null && numeric.isFinite()) return numeric
         }
 
         return null

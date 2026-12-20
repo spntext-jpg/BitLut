@@ -1,5 +1,7 @@
 package com.openhealth.sync.data.worker
 
+// BITLUT_HEALTH_RECOVERY_V3
+
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -16,7 +18,6 @@ import androidx.glance.appwidget.updateAll
 import com.openhealth.sync.widget.HomeWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
 
 private const val TAG = "SyncWorker"
 private const val HUAWEI_SCOPE_UNAUTHORIZED = 50005
@@ -41,7 +42,7 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
     private val goalPrefs get() = appContainer.goalPrefs
 
     override suspend fun doWork(): Result {
-        val owner = id.toString()
+        val owner = "${id}:${java.util.UUID.randomUUID()}"
         val startedAt = System.currentTimeMillis()
 
         val selectedSource = appContainer.dataSourcePrefs.selected()
@@ -68,16 +69,16 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
         val huaweiBreakerBlocksSelectedSource =
             selectedSource == HealthDataSource.HUAWEI_HEALTH && huaweiCircuitBreaker.isOpen(startedAt)
         if (huaweiBreakerBlocksSelectedSource || googleCircuitBreaker.isOpen(startedAt)) {
-            lease.release(owner)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { lease.release(owner) }
             return Result.success(
                 workDataOf("reason" to "circuit_breaker_open")
             )
         }
 
         return try {
-            val outcome = withTimeout(WORKER_TIMEOUT_MS) {
+            val outcome = kotlinx.coroutines.withTimeoutOrNull(WORKER_TIMEOUT_MS) {
                 executeWithRetries()
-            }
+            } ?: return Result.retry()
 
             when (outcome) {
                 SyncAttemptOutcome.Success -> {
@@ -92,6 +93,14 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
                     huaweiCircuitBreaker.recordSuccess()
                     googleCircuitBreaker.recordSuccess()
                     Result.success(workDataOf("reason" to "sync_success"))
+                }
+
+                SyncAttemptOutcome.PartialPermission -> {
+                    Result.success(workDataOf("reason" to "partial_permission"))
+                }
+
+                SyncAttemptOutcome.EmptySource -> {
+                    Result.success(workDataOf("reason" to "empty_source"))
                 }
 
                 SyncAttemptOutcome.GracefulNoop -> {
@@ -134,7 +143,7 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
                 Result.retry()
             }
         } finally {
-            lease.release(owner)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { lease.release(owner) }
         }
     }
 
@@ -147,6 +156,8 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
             when (lastOutcome) {
                 SyncAttemptOutcome.Success,
                 SyncAttemptOutcome.GracefulNoop,
+                SyncAttemptOutcome.PartialPermission,
+                SyncAttemptOutcome.EmptySource,
                 SyncAttemptOutcome.NonRetryableFailure -> return lastOutcome
 
                 is SyncAttemptOutcome.RetryableFailure -> {
@@ -279,6 +290,18 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
                 "Huawei snapshot: steps=${snapshot.steps.size}, distances=${snapshot.distances.size}, floors=${snapshot.floors.size}, elevations=${snapshot.elevations.size}, activeCalories=${snapshot.activeCalories.size}, activities=${snapshot.activities.size}"
             )
 
+            if (snapshot.isEmpty && snapshot.incompleteReads.isNotEmpty()) {
+                SyncDiagnosticLog.record(
+                    prefs,
+                    "source_read_interrupted",
+                    snapshot.incompleteReads.sorted().joinToString()
+                )
+                return SyncAttemptOutcome.RetryableFailure(
+                    SyncDependency.HUAWEI,
+                    allowInlineRetry = false
+                )
+            }
+
             if (snapshot.isEmpty) {
                 // Do not advance last_sync_ms here. Huawei Health can return an empty window
                 // before the watch has pushed late data into Huawei Health. Keeping the cursor
@@ -288,10 +311,41 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
                     .apply()
 
                 AppLogger.w(TAG, "Huawei returned empty snapshot; preserving last_sync_ms for catch-up safety")
-                return SyncAttemptOutcome.Success
+                return SyncAttemptOutcome.EmptySource
             }
 
             val writeResult = googleManager.writeSnapshot(snapshot)
+
+            if (writeResult.deniedCategories.isNotEmpty()) {
+                SyncDiagnosticLog.record(
+                    prefs,
+                    "partial_write_permission",
+                    writeResult.deniedCategories.sorted().joinToString()
+                )
+            }
+
+            val actualWriteFailures = writeResult.failedCategories - writeResult.deniedCategories
+
+            if (actualWriteFailures.isEmpty() && snapshot.incompleteReads.isNotEmpty()) {
+                SyncDiagnosticLog.record(
+                    prefs,
+                    "source_read_incomplete",
+                    snapshot.incompleteReads.sorted().joinToString()
+                )
+                return SyncAttemptOutcome.RetryableFailure(
+                    SyncDependency.HUAWEI,
+                    allowInlineRetry = false
+                )
+            }
+
+            if (actualWriteFailures.isEmpty() && writeResult.deniedCategories.isNotEmpty()) {
+                // Authorized categories have been written. Do not create an automatic
+                // retry storm or move the cursor past inaccessible source records.
+                if (writeResult.anySucceeded) {
+                    updateAchievements(refreshDashboardCacheAfterWrite(googleManager))
+                }
+                return SyncAttemptOutcome.PartialPermission
+            }
 
             if (writeResult.allFailed) {
                 AppLogger.e(TAG, "Health Connect write failed for every category: ${writeResult.failedCategories.joinToString()}")
@@ -304,7 +358,7 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
                 return SyncAttemptOutcome.RetryableFailure(SyncDependency.GOOGLE, allowInlineRetry = false)
             }
 
-            val failedWithData = writeResult.failedCategories.filterTo(mutableSetOf()) { category ->
+            val failedWithData = actualWriteFailures.filterTo(mutableSetOf()) { category ->
                 when (category) {
                     "steps" -> snapshot.steps.isNotEmpty()
                     "distance" -> snapshot.distances.isNotEmpty()
@@ -388,12 +442,9 @@ class SyncWorker(context: Context, workerParams: WorkerParameters) : CoroutineWo
             SyncDiagnosticLog.record(prefs, "security_exception", e.message ?: "")
             SyncAttemptOutcome.NonRetryableFailure
         } catch (e: IllegalArgumentException) {
-            AppLogger.e(TAG, "Invalid sync state; resetting last_sync_ms for self-healing", e)
-            SyncDiagnosticLog.record(prefs, "illegal_argument_reset_cursor", e.message ?: "")
-            prefs.edit()
-                .putLong(HuaweiConfig.KEY_LAST_SYNC_MS, 0L)
-                .apply()
-            SyncAttemptOutcome.RetryableFailure(SyncDependency.HUAWEI)
+            AppLogger.w(TAG, "Invalid source record; preserving sync cursor")
+            SyncDiagnosticLog.record(prefs, "invalid_source_record", e.javaClass.simpleName)
+            SyncAttemptOutcome.NonRetryableFailure
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

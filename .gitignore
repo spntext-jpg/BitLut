@@ -43,3 +43,14 @@ __pycache__/
 
 # Catch backup-suffix variants beyond the literal *.bak case
 *.bak_*
+
+# Local maintenance and patch artifacts
+/.bitlut_patch_backup/
+/.bitlut_patch_backups/
+/patch100.py
+/patch101.py
+/patch102.py
+/__pycache__/
+/.pytest_cache/
+/.bitlut-production/
+/bitlut-production-*.log
