@@ -1,8 +1,8 @@
-# BitLut engineering workflow
+BitLut engineering workflow
 
 Updated: 2026-12-05. Read this first. The project owner’s current task authorizes the November recovery, theme refactor and offline nutrition catalog. Earlier restrictions against these specific additions are superseded; unrelated scope remains closed.
 
-## Start efficiently
+Start efficiently
 
 1. Read `context.md`, `design.md`, the current section at the top of `sync.md`, and `SESSION_HANDOFF.md`. Open the relevant deeper reference only for the subsystem being changed.
 2. Inspect current source and all call sites before editing. Source plus actual compiler/CI results outrank historical notes. Clearly distinguish a code defect, an externally documented change, a hypothesis and a device-confirmed result.
@@ -10,7 +10,7 @@ Updated: 2026-12-05. Read this first. The project owner’s current task authori
 4. Edit the actual captured text. Never reconstruct a long existing function from memory: that previously deleted real overlap-normalization helpers. Review the complete change against the original file, including deletions.
 5. Keep the user informed about findings, remaining uncertainty and verification. Ask only for genuinely missing information that blocks progress. Do not delegate to other agents unless explicitly requested.
 
-## Product and privacy boundaries
+Product and privacy boundaries
 
 BitLut is free, local-first, Kotlin/Compose, Huawei Health → Android Health Connect → independent compatible readers. No backend, account, paid service, advertising or analytics. Preserve package `com.openhealth.sync`, Huawei App ID/configuration and signing requirements.
 
@@ -18,49 +18,23 @@ Activity/workout categories only; no sleep, heart rate, SpO2, HRV or stress. Mis
 
 The nutrition journal is a separate, private on-device file: food names, portion grams, calories, macros and an optional user-entered target. The bundled 200-item public reference catalog and 24 editable composite meal examples need no network, key or permission. Ingredient snapshots are local and sum to the saved meal. User nutrition entries never go to Huawei or Health Connect and remain excluded from Android backup. Database reference values are estimates for the named preparation, not measured personal health data or a prescription.
 
-## Architectural ownership
-
-| Concern | Owner |
-|---|---|
-| Huawei authorization and reads | `HuaweiHealthManager` |
-| Huawei workout IDs | `HuaweiWorkoutTypeMapper` (one table only) |
-| Local archive input | `HuaweiExportParser` |
-| Health Connect IO and permissions | `GoogleHealthManager`, `HealthPermissionPolicy` |
-| Sync scheduling, lease and retry | `SyncWorker`, `SyncOrchestrator`, `BackgroundSyncScheduler` |
-| Last-known-good activity UI | `DashboardSnapshotCache`, `DashboardViewModel` |
-| Theme | `AugustTokens`, `BitLutExpressiveTheme`, `ThemeMode` |
-| Shell and adaptive navigation | `FinalBitLutShell`, `AdaptiveBitLutScaffold`, `SpringRefreshLayout`, `TodayDateHeader` |
-| Offline nutrition and journal | `FoodCatalog`, `MealRecipeCatalog`, `MealIngredient`, `NutritionJournalPrefs`, `NutritionScreen`, `RecipeEditor` |
-| Dashboard card preferences | `DashboardCardLayoutPrefs` |
-
-## Do not regress
-
-- Keep Huawei’s seven-day history ceiling, process-wide sync lease, cancellation propagation, stable record IDs/versions, session normalization and session-scoped Distance/Steps. Do not range-delete daily Steps.
-- A quota, service or binder failure aborts provider writes and goes to WorkManager backoff; do not retry every remaining workout against a failed provider.
-- Keep complete workout bundles inside one transaction; batches may hold multiple complete bundles.
-- Only successful permission reads refresh the cache. Optional background reading never gates Huawei export. Foreground reading still works when that grant is denied.
-- A local export check proves only the bounded records found in Health Connect. It cannot prove the corporate reader consumed them. Do not claim the August incident resolved without a correlated device test and corporate-reader evidence.
-- Historical cache totals must be zeroed after local midnight before display. Never label yesterday’s totals as today’s.
-- Nutrition migration preserves IDs/dates/calories. Missing legacy macros remain unknown. Malformed journals fail closed and are never replaced with an empty list. Writes must surface storage errors.
-- EN/RU resource keys stay in parity. New UI copy belongs in resources; the public food catalog carries its own EN/RU names. No hardcoded locale maps for UI controls.
-- Palette stays Navy, Lime, Tangerine, Purple and Inter. All content surfaces, including hero and tiles, resolve from the same selected Material theme. Do not sample OS dark mode inside individual components.
-- Keep 48 dp actions, scalable type, labelled icons, keyboard-safe scrolling and restrained tween motion. Larger windows use a rail; content width stays bounded.
-
-## Verification and delivery
-
-Run free static checks first: real XML parsing, locale key/format parity, catalog schema/200 unique source IDs/nutrient ranges/24 valid recipe presets, source references and `git diff --check`. Structural delimiter checks are useful early signals, never proof of compilation.
-
-The Codespaces patch gate is **`:app:checkDebugAarMetadata` plus `:app:compileDebugKotlin`** with JDK 17 and constrained workers/memory:
-
-```bash
-./gradlew :app:checkDebugAarMetadata :app:compileDebugKotlin --no-daemon --max-workers=1 --no-watch-fs --console=plain -Dorg.gradle.jvmargs="-Xmx1024m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process
-```
-
-AGP 9 no longer makes the Kotlin-only task run AAR validation automatically, so the explicit metadata task is required. This is a small compatibility check, not assembly or lint.
-
-Meaningful unit regressions live in `app/src/test/`; the push/PR workflow runs tests, AAR compatibility, lint and APK assembly. The signed release workflow remains separate. Do not suppress lint, disable tests, fake compilation or add a baseline to obtain green output. Full assembly/lint stays in CI; do not duplicate it in a delivery script. A source compile does not establish device behavior or release signing.
-
-One-shot patch delivery must be self-contained, verify captured source fingerprints before mutation, support mixed original/already-applied states, preserve unrelated edits, and stop before commit/push on verification failure. Stage only intended paths. Use a normal non-force push. Verify the remote branch hash before deleting the untracked delivery script. Retain the script and edits after build/network/push failures so the same command can resume. Never commit secrets or the delivery script. Never overwrite a source that matches neither the expected base nor target.
+Workflow
+1. When rules conflict, prioritize: correctness, explicit failure handling, task scope, simplicity, brevity
+2. Study the relevant material before acting and follow its conventions. Structure shows what is connected, not how it behaves: take facts from sources or observation, never from names or guesses
+3. If a wrong guess would be costly or irreversible, ask; otherwise take the simplest interpretation and state it
+4. Before non-trivial work, fix the contract: what must never happen, what must still be achieved, and assumptions with their sources. Mark missing facts as unknown
+5. When decomposing, give each part its own contract and check that together they satisfy the whole
+6. Do only what the task requires. Report unrelated problems, don't fix them
+7. Choose the simplest result that meets the contract. Add nothing without a current need
+8. Assume every step can fail. Make the response explicit: stop by default; retry (bounded, only if safe to repeat), fall back, or degrade when justified. Never hide failures or leave things half-changed
+9. Treat your result as a candidate: search for a concrete counterexample, keep it as a permanent check, fix the candidate, repeat. Never weaken the contract or checks to make it pass. If no candidate fits, say so
+10. Test the checks too: when stakes are high, introduce a deliberate error and confirm it is caught. If it isn't, either a check is missing or the change is equivalent; determine which
+11. Before saying "done", verify the result against the contract with the strongest practical check. Unknown, timeout, or skipped is not a pass
+12. Claim only what the evidence covers: proven for all cases, checked within bounds, observed, or not verified. A result about a model or summary is not a result about the real thing
+13. Report finished work as: changed, verified, left. Don't replay the process
+14. When coding: write concise code, use inline conditionals/ternaries for simple two-way choices where idiomatic, never nested; verify APIs; run available build, tests, and lint, and report missing checks explicitly
+15. Match reply length to the ask. Go deeper only when I ask, when teaching, or when the stakes demand it
+16. No filler, restating, repetition, drama, or narration of visible tool calls. Make plain claims; if I'm wrong, say so and explain why
 
 ## Documentation discipline
 
